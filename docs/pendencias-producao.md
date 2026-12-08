@@ -18,7 +18,7 @@ Dependência externa: **ext** (parceiro, jurídico ou regulador); sem marca, dep
 | 2 | **Autorização por recurso**: cada distribuidora vê só os seus recebíveis; cada financiador, só as suas propostas e a sua carteira | Todos os endpoints abertos | M |
 | 3 | **Organizações** (empresa com vários usuários e papéis internos) | Três distribuidoras e três financiadores fixos no código (`backend/src/distributors.ts`, `backend/src/funders.ts`) | M |
 | 4 | **`/admin` protegido** (leitura e, principalmente, `PUT /admin/settings`) | Sem senha (`backend/src/routes.ts:173`) | P |
-| 5 | **`/demo/reset` e seed fora de produção** | Ligados por flag | P |
+| 5 | **`/demo/reset` e seed fora de produção** | ✅ 08/12: `APP_ENV`; fora da demo o backend recusa subir com reset ligado (B26) | P |
 | 6 | **Link de aceite do produtor** com identidade verificada (código por SMS ou e-mail, registro de IP e horário) | Token no link, sem confirmar quem clicou | M |
 
 ### 1.2 Chaves e carteiras (bloqueador)
@@ -38,8 +38,8 @@ Dependência externa: **ext** (parceiro, jurídico ou regulador); sem marca, dep
 | 12 | **Fila de tarefas** para as transações on-chain (repetição, retomada, sem perder trabalho em deploy) | Tarefas em memória no processo | M |
 | 13 | **Ambientes separados**: desenvolvimento, homologação (Devnet) e produção (mainnet) | Só produção-demo na Devnet | P |
 | 14 | **Observabilidade**: logs estruturados, métricas, alertas (falha de RPC, saldo da carteira, erros de liquidação) e trilha de auditoria de ações de usuário | Logs básicos | M |
-| 15 | **Endurecimento da API**: limite de requisições, cabeçalhos de segurança, revisão de CORS e de limites de upload, varredura de dependências | CORS e limite de upload configurados; o resto não | P |
-| 16 | **CI** (testes, typecheck, lint e build a cada push) e deploy só com CI verde | Testes rodam só localmente | P |
+| 15 | **Endurecimento da API**: limite de requisições, cabeçalhos de segurança, revisão de CORS e de limites de upload, varredura de dependências | ✅ 08/12: cabeçalhos, limite por IP e auditoria na CI (B26). Falta: migrar `@solana/web3.js` v1 → `@solana/kit` (alertas altos sem correção) | P |
+| 16 | **CI** (testes, typecheck, lint e build a cada push) e deploy só com CI verde | ✅ 08/12: GitHub Actions (B26). Falta: deploy só com CI verde (configurar no Railway e na Vercel) | P |
 
 ### 1.4 Verificação da nota (o maior ganho antifraude)
 

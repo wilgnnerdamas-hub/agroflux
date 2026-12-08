@@ -567,6 +567,8 @@ export type ApiErrorCode =
   | "DUPLICATE_DOCUMENT"
   // 11/10
   | "AI_UNAVAILABLE"
+  // 08/12 (pendência 15)
+  | "RATE_LIMITED"
   // Códigos só do frontend (não vêm do backend):
   | "NETWORK_ERROR"
   | "BACKEND_NOT_CONNECTED";

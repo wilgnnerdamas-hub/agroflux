@@ -568,7 +568,9 @@ export type ApiErrorCode =
   // v1.2
   | "DUPLICATE_DOCUMENT"
   // 11/10
-  | "AI_UNAVAILABLE";
+  | "AI_UNAVAILABLE"
+  // 08/12 (pendência 15)
+  | "RATE_LIMITED";
 
 export interface ApiErrorBody {
   error: {

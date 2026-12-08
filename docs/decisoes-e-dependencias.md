@@ -140,3 +140,25 @@ As decisões D1 a D7 estão no §13 do [contrato da API](api-contract.md). Este 
 - O financiador escolhido fica em `agroflux.funder` (localStorage), como a distribuidora. A vitrine, a carteira, a proposta, a transparência e o cabeçalho usam esse perfil.
 - Backend (contrato v1.3.1): qualquer financiador demo pode propor pela tela. A proposta de B ou C substitui a automática dele (mesmo `id`, `origin: "proposal"`).
 - A prévia "Você aporta" passou a usar `funderCashOutCents` do backend. Antes, ignorava o IOF, o que só aparecia com o Financiador B (banco).
+
+## Rumo à produção (desde 08/12/2026)
+
+Plano em `docs/pendencias-producao.md`. Decisões da gestão em 08/12:
+- **G5 · Dois ambientes.** A demo pública (Devnet, "entrar como", sem login) continua no ar para investidores e jurados.
+  O produto com contas nasce num ambiente separado (`APP_ENV=staging`, depois `production`), com o mesmo código.
+- **G6 · Login próprio no backend.** E-mail e senha com hash forte, sessão revogável no servidor e 2FA por app autenticador
+  (admin e financiador). Sem provedor externo de identidade.
+- **G7 · Sem domínio próprio por enquanto.** Front (vercel.app) e API (railway.app) ficam em sites diferentes: a sessão vai
+  num token no cabeçalho `Authorization`, não em cookie. Com domínio próprio, migrar para cookie `HttpOnly` no mesmo site.
+
+### B26 — Ambientes e endurecimento da API (08/12, pendências 5, 15 e 16)
+- `APP_ENV` (`demo` por padrão, `staging`, `production`). Fora da demo, o backend **recusa subir** com `DEMO_RESET_ENABLED=true`,
+  origem sem https em `FRONTEND_ORIGIN` ou limite de requisições inválido.
+- Cabeçalhos de segurança (`@fastify/helmet`; CSP `default-src 'none'`, HSTS, `nosniff`) e limite de requisições por IP
+  (`@fastify/rate-limit`, `RATE_LIMIT_PER_MIN`, padrão 300). Excesso responde 429 `RATE_LIMITED` (código novo no §9 do contrato).
+  `trustProxy` ligado para ler o IP real atrás do proxy do Railway.
+- CI no GitHub Actions (`.github/workflows/ci.yml`): backend (typecheck, testes, auditoria de dependências críticas) e
+  frontend (lint, build e e2e).
+- Next 15.5.27 → 15.5.29 (corrige uma execução remota de código crítica na otimização de imagens, GHSA-2464-fhr4-w9xw).
+  Dependências com alertas altos que ainda restam: `bigint-buffer`, `uuid` e `stream-json`, todas via `@solana/web3.js` v1, sem correção nessa
+  linha (a saída é migrar para `@solana/kit`); `postcss` dentro do Next.

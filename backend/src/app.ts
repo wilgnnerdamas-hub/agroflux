@@ -1,9 +1,11 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
+import helmet from "@fastify/helmet";
+import rateLimit from "@fastify/rate-limit";
 import type { Config } from "./config.js";
 import type { ChainGateway } from "./chain/solana.js";
-import { errorHandler } from "./errors.js";
+import { ApiError, errorHandler } from "./errors.js";
 import { AssignmentService } from "./assignment.js";
 import { createAssignmentGateway, type AssignmentGateway } from "./chain/assignment.js";
 import { ConfirmationService } from "./confirmation.js";
@@ -38,6 +40,22 @@ export interface AppDeps {
 export async function buildApp({ config, chain, store = new Store(config.dataDir), confirmTimeoutMs, assignmentGateway, cdiProvider, today, aiCaller }: AppDeps) {
   const app = Fastify({
     logger: process.env.NODE_ENV === "test" ? false : { level: "info" },
+    // Atrás do proxy do provedor (Railway): o IP do cliente vem de X-Forwarded-For (limite por IP).
+    trustProxy: true,
+  });
+
+  // Pendência 15: cabeçalhos de segurança (API só JSON: CSP fechada) e limite de requisições por IP.
+  await app.register(helmet, {
+    contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  });
+  await app.register(rateLimit, {
+    max: config.rateLimitPerMin,
+    timeWindow: "1 minute",
+    errorResponseBuilder: (_req, ctx) =>
+      new ApiError(429, "RATE_LIMITED", "Muitas requisições. Tente novamente em instantes.", undefined, {
+        retryAfterSeconds: Math.ceil(ctx.ttl / 1000),
+      }),
   });
 
   await app.register(cors, {

@@ -1112,6 +1112,7 @@ Todo erro segue este envelope:
 | 409 | `CONFIRMATION_ALREADY_ANSWERED` | **[v1.1]** O link de confirmação já foi usado. |
 | 409 | `DUPLICATE_DOCUMENT` | **[v1.2]** O documento já está registrado na registradora simulada por outro recebível. |
 | 410 | `CONFIRMATION_LINK_EXPIRED` | **[v1.1]** Link vencido ou substituído. |
+| 429 | `RATE_LIMITED` | **[08/12]** Limite de requisições por IP excedido (`RATE_LIMIT_PER_MIN`, padrão 300/min). `details.retryAfterSeconds`. |
 | 500 | `INTERNAL_ERROR` | Erro inesperado. A mensagem é genérica, sem detalhes internos. |
 
 ---

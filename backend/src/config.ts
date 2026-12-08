@@ -6,7 +6,13 @@ import type { DistributorId, FunderId } from "./types.js";
 export const DEFAULT_TREASURY = "8j5HxEYAX1hFToDWjBQsvvKYafAc67qr76xjq5K53XVq";
 
 // Leitura das variáveis de ambiente. A secret da carteira nunca é logada.
+export type AppEnv = "demo" | "staging" | "production";
+
 export interface Config {
+  /** Ambiente (`APP_ENV`): `demo` é a demonstração pública na Devnet; `staging` e `production` são o produto. */
+  appEnv: AppEnv;
+  /** Requisições por minuto por IP (`RATE_LIMIT_PER_MIN`). */
+  rateLimitPerMin: number;
   port: number;
   frontendOrigins: string[];
   solanaRpcUrl: string;
@@ -32,8 +38,14 @@ export interface Config {
   ai: { provider: "openai" | "anthropic"; apiKey: string; model: string } | null;
 }
 
+const APP_ENVS: AppEnv[] = ["demo", "staging", "production"];
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  return {
+  const appEnv = (env.APP_ENV?.trim() || "demo") as AppEnv;
+  if (!APP_ENVS.includes(appEnv)) throw new Error(`APP_ENV inválido: use ${APP_ENVS.join(", ")}.`);
+  const config: Config = {
+    appEnv,
+    rateLimitPerMin: Number(env.RATE_LIMIT_PER_MIN ?? 300),
     port: Number(env.PORT ?? 4000),
     frontendOrigins: (env.FRONTEND_ORIGIN ?? "http://localhost:3000")
       .split(",")
@@ -68,4 +80,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         ? { provider: "anthropic", apiKey: env.ANTHROPIC_API_KEY.trim(), model: env.ANTHROPIC_MODEL?.trim() || "claude-sonnet-5-5" }
         : null,
   };
+  assertSafeConfig(config);
+  return config;
+}
+
+// Fora da demo, recusa subir com configuração própria da demonstração (pendências 5 e 15).
+export function assertSafeConfig(c: Config) {
+  if (c.appEnv === "demo") return;
+  const problems: string[] = [];
+  if (c.demoResetEnabled) problems.push("DEMO_RESET_ENABLED=true só é permitido com APP_ENV=demo.");
+  if (c.frontendOrigins.some((o) => !o.startsWith("https://")))
+    problems.push("FRONTEND_ORIGIN precisa listar só origens https fora da demo.");
+  if (!Number.isFinite(c.rateLimitPerMin) || c.rateLimitPerMin <= 0) problems.push("RATE_LIMIT_PER_MIN precisa ser maior que zero.");
+  if (problems.length) throw new Error(`Configuração insegura para APP_ENV=${c.appEnv}: ${problems.join(" ")}`);
 }
