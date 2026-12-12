@@ -1,6 +1,6 @@
-# AgroFlux — Contrato da API (v1.3)
+# AgroFlux — Contrato da API (v1.4)
 
-> **Status:** v1.3, definida pela gestão em 10/10/2026 (v1.2 e v1.1 de 10/10 e 09/10/2026; v1.0 de 09/10/2026).
+> **Status:** v1.4 (§16, contas e permissões fora da demo) **proposta em 12/12/2026, aguardando o OK da gestão** para o §16.4. v1.3 definida pela gestão em 10/10/2026 (v1.2 e v1.1 de 10/10 e 09/10/2026; v1.0 de 09/10/2026).
 > As partes novas estão marcadas com **[v1.1]**, **[v1.2]** e **[v1.3]**. A v1.3 está concentrada no §15.
 > **Vale para:** frontend, backend e blockchain.
 > **Regra de mudança:** nenhum campo, estado ou endpoint muda sem atualizar este arquivo e avisar as três frentes (ver §13).
@@ -1184,6 +1184,7 @@ Enquanto a API não estiver pronta, o frontend pode rodar com `NEXT_PUBLIC_API_M
 | D15 | **[v1.2]** Uma carteira de demonstração por financiador; a liquidação sai da carteira do vencedor. |
 | D16 | **[v1.2]** Trava on-chain por hash de documento no escrow (além do registro por token). |
 | D17 | **[v1.2]** O termo de coobrigação vai on-chain só como hash (memo), como a confirmação do sacado. A seleção de proposta continua off-chain (D3). |
+| D19 | **[v1.4]** Fora da demo, contas com login próprio e 2FA; a empresa vem da sessão; recurso de outra empresa responde 404 (§16). |
 | D18 | **[v1.2]** Sem login: a interface oferece "Entrar como distribuidor / financiador". As mensagens da API seguem em português; a versão em inglês da interface traduz por código. |
 
 **Processo de mudança:** qualquer alteração neste arquivo exige três passos:
@@ -1200,6 +1201,7 @@ Enquanto a API não estiver pronta, o frontend pode rodar com `NEXT_PUBLIC_API_M
 | 1.1 | 09/10/2026 | Aprovada pela gestão. Confirmação do sacado (§3.9, §4.5, §5.10–5.13, §6.3), cessão tokenizada (§3.10, §4.6, §4.7, §5.14, §6.4), confirmação obrigatória antes da seleção (G1), `features` no health e novos totais. |
 | 1.2 | 10/10/2026 | (Ajuste do mesmo dia: avisos de simulação concentrados na faixa fixa e no painel "Sobre a demo"; `offerCount` no resumo da lista.) Definida pela gestão. Registradora simulada (§3.11), publicação com termo de coobrigação (§3.12, §5.16–5.17, §6.6), propostas e financiadores demo (§3.13, §5.18–5.21), trava por documento e prova de recusa (§3.10.1, §5.22, §6.5), verificação da cessão (§6.7), transparência (§5.23), estado `published` e `DUPLICATE_DOCUMENT`. |
 | 1.3 | 10/10/2026 | Definida pela gestão (G4). Precificação CDI + spread em dias úteis, risco (score, rating AA–H, perda esperada), taxa da AgroFlux on-chain (escrow com terceira perna), três distribuidoras demo e painel de administração (§15). |
+| 1.4 | 12/12/2026 | Proposta (aguarda OK da gestão). Fora da demo: contas, sessão por token, 2FA, empresas, convites e permissões por empresa (§16); `RATE_LIMITED` (§9). A demo não muda. |
 | 1.3.1 | 12/10/2026 | Pedido da gestão: o visitante escolhe na entrada qual financiador demo operar, e qualquer um deles pode propor pela tela (§5.18). B e C continuam com as propostas automáticas ao publicar. |
 
 ---
@@ -1329,3 +1331,120 @@ Três distribuidoras com ids fixos: `dst_a` "Distribuidora Demo", `dst_b` "Cerra
 | GET / PUT | `/admin/settings` | CDI manual e uso do BCB, taxa AgroFlux (bps), tarifa de registro, IOF por tipo de financiador, PD e spread por rating, LGD com e sem coobrigação. Validação por campo (`422 VALIDATION_ERROR`). |
 
 Valores de receita são registrados na liquidação e ficam no `db.json` (`revenue`).
+
+---
+
+## 16. v1.4 — contas, sessão, empresas e permissões **[v1.4]**
+
+Proposta de 12/12/2026 (pendências 1–4; decisões G5–G7). **Vale só fora da demo** (`APP_ENV=staging` ou `production`).
+Com `APP_ENV=demo`, a API segue exatamente como nas versões anteriores: sem login e com "entrar como" (D18).
+
+### 16.1 Modelo
+
+**`Organization`** (empresa)
+
+| Campo | Tipo | Observação |
+|---|---|---|
+| `id` | string | `org_…` |
+| `kind` | `"distributor" \| "funder" \| "platform"` | `platform` é a própria AgroFlux (operação e administração). |
+| `name` | string | Razão social ou nome fantasia. |
+| `taxId` | string \| null | CNPJ, só dígitos. Nunca vai on-chain. |
+| `funderType` | `FunderType \| null` | Só para `funder` (FIDC, banco, cooperativa…); define o IOF da proposta (§15.1). |
+| `createdAt` | ISO 8601 | |
+
+**`User`** (pessoa)
+
+| Campo | Tipo | Observação |
+|---|---|---|
+| `id` | string | `usr_…` |
+| `email` | string | Único, minúsculas. |
+| `name` | string | |
+| `organizationId` | string | Uma empresa por usuário. |
+| `role` | `"admin" \| "member"` | `admin` gerencia os usuários da própria empresa. |
+| `mfaEnabled` | boolean | 2FA ativo. |
+| `createdAt`, `lastLoginAt` | ISO 8601 \| null | |
+
+**`Session`** (resposta do login)
+
+```json
+{ "token": "…", "expiresAt": "2026-12-13T08:00:00.000Z", "user": { … }, "organization": { … }, "mfaSetupRequired": false }
+```
+
+- `token`: 32 bytes aleatórios (base64url), enviado em `Authorization: Bearer <token>` em todas as rotas protegidas
+  (G7: sem domínio próprio, sem cookie). O backend guarda só o hash SHA-256.
+- Validade: **12 h** a partir do login, sem renovação automática; `POST /auth/logout` revoga na hora.
+- **2FA obrigatório** para usuários de empresas `funder` e `platform`. Sem 2FA ativo, a sessão nasce com
+  `mfaSetupRequired: true` e só acessa `/auth/me`, `/auth/mfa/*` e `/auth/logout` até ativar.
+
+### 16.2 Endpoints novos
+
+| Método | Rota | Acesso | Uso | Sucesso |
+|---|---|---|---|---|
+| POST | `/auth/login` | público | `{ email, password }` → `Session`, ou `{ mfaRequired: true, challenge }` se o usuário tem 2FA | 200 |
+| POST | `/auth/mfa/verify` | público | `{ challenge, code }` → `Session` (o `challenge` vale 5 min, uso único) | 200 |
+| POST | `/auth/mfa/setup` | sessão | Gera o segredo TOTP: `{ secret, otpauthUrl }` (para o QR do app autenticador) | 200 |
+| POST | `/auth/mfa/enable` | sessão | `{ code }` confirma o segredo e ativa o 2FA | 200 |
+| POST | `/auth/logout` | sessão | Revoga a sessão atual | 204 |
+| GET | `/auth/me` | sessão | `{ user, organization, mfaSetupRequired }` | 200 |
+| POST | `/auth/password` | sessão | `{ currentPassword, newPassword }`; revoga as outras sessões | 204 |
+| GET | `/auth/invitations/:token` | público | Resumo do convite: e-mail, empresa, validade | 200 |
+| POST | `/auth/invitations/:token/accept` | público | `{ name, password }` cria o usuário → `Session` | 201 |
+| GET | `/organization/users` | admin da empresa | Usuários da própria empresa | 200 |
+| POST | `/organization/invitations` | admin da empresa | `{ email, role }` → `{ invitationUrl, expiresAt }` | 201 |
+| GET | `/admin/organizations` | plataforma | Todas as empresas | 200 |
+| POST | `/admin/organizations` | plataforma | `{ kind, name, taxId?, funderType? }` | 201 |
+| POST | `/admin/organizations/:id/invitations` | plataforma | `{ email, role }` → `{ invitationUrl, expiresAt }` | 201 |
+
+- **Sem cadastro público:** empresas entram por convite da AgroFlux (o KYC/KYB da pendência 25 entra nesse ponto).
+- **Convite:** token de 32 bytes, guardado só como hash, uso único, válido por 7 dias. Enquanto não houver provedor de
+  e-mail, quem convida recebe o link e o envia por conta própria.
+- **Primeiro admin da plataforma:** criado por linha de comando no servidor (`npm run admin:invite`), que imprime o link.
+- **Senha:** de 12 a 128 caracteres; hash `scrypt` com sal próprio. Recuperação de senha por e-mail virá com o provedor
+  de e-mail; até lá, o admin da empresa (ou da plataforma) gera um convite novo.
+- **TOTP:** RFC 6238 (SHA-1, 6 dígitos, 30 s, tolerância de ±1 janela); código já usado é recusado. O segredo fica
+  cifrado no banco (AES-256-GCM, chave em `AUTH_ENCRYPTION_KEY`).
+- **Tentativas:** 5 falhas de login ou de código por e-mail em 15 min bloqueiam novas tentativas por 15 min
+  (`429 TOO_MANY_ATTEMPTS`). A resposta de credencial errada é a mesma para e-mail inexistente e senha errada.
+
+### 16.3 Permissões nas rotas existentes
+
+A empresa vem **sempre da sessão**. Parâmetros `distributorId` e `funderId` enviados pelo cliente são ignorados (lista) ou
+recusados se diferentes da sessão (corpo). Recurso de outra empresa responde **404** (não 403), para não revelar que existe.
+
+| Rota | Distribuidora | Financiador | Plataforma |
+|---|---|---|---|
+| `GET /health`, `GET /terms`, `GET /verify/:sha256`, `GET /transparency`, `/confirmations/:token*` | público | público | público |
+| `GET /receivables` | só as suas | — (403) | todas |
+| `POST /receivables` | cria na própria empresa | — | — |
+| `GET /receivables/:id`, `/verification`, `/risk-memo` | as suas | publicadas ou em que tem proposta ou cessão | todas |
+| `register`, `document-check`, `debtor-confirmation*`, `publish*`, `offers/:offerId/select`, `assignment` | as suas | — | — |
+| `GET /receivables/:id/offers` | todas as do recebível | só a própria | todas |
+| `POST /receivables/:id/offers`, `/quote` | — | em nome da própria empresa | — |
+| `GET /marketplace` | — | publicadas (a própria proposta marcada) | todas |
+| `GET /funders/:id/portfolio` | — | só `:id` = a própria empresa | qualquer |
+| `GET /distributors`, `GET /funders`, `GET /pricing/reference` | sessão | sessão | sessão |
+| `/admin/*` (inclui `PUT /admin/settings`) | — | — | só `role: admin` da plataforma |
+| `maturity-payment`, `double-spend-test` (simulações) | — | — | só plataforma |
+
+Sem sessão: `401 UNAUTHENTICATED`. Sessão sem permissão para a rota: `403 FORBIDDEN`.
+
+### 16.4 O que muda no produto em relação à demo
+
+- **Distribuidoras e financiadores vêm do banco** (empresas reais), não das listas fixas `dst_*` / `fnd_*`.
+  `Receivable.distributor.id` e `Offer.funder.id` passam a ser ids de empresa (`org_…`).
+- **Sem financiadores simulados:** a publicação não gera propostas automáticas. As regras automáticas configuradas pelo
+  próprio fundo vêm na pendência 30.
+- **Cessão tokenizada desligada** até existir carteira sem custódia da AgroFlux (pendência 7): fora da demo, o backend
+  recusa subir com `ASSIGNMENT_ENABLED=true`.
+- Registro on-chain (memo) e aceite do sacado continuam como na demo; o aceite com identidade verificada é a pendência 6.
+
+### 16.5 Erros novos
+
+| HTTP | `code` | Quando |
+|---|---|---|
+| 401 | `UNAUTHENTICATED` | Sem `Authorization`, token inválido, vencido ou revogado. |
+| 401 | `INVALID_CREDENTIALS` | E-mail ou senha errados (mensagem única para os dois casos). |
+| 401 | `MFA_INVALID_CODE` | Código TOTP errado, vencido ou já usado; `challenge` inválido. |
+| 403 | `FORBIDDEN` | Sessão válida sem permissão para a rota, ou com `mfaSetupRequired`. |
+| 410 | `INVITATION_INVALID` | Convite inexistente, usado ou vencido. |
+| 429 | `TOO_MANY_ATTEMPTS` | Bloqueio temporário por tentativas (§16.2). |
