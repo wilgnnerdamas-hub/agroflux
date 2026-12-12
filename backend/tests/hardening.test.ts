@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.js";
 import { makeApp } from "./helpers.js";
 
-const prod = { APP_ENV: "production", FRONTEND_ORIGIN: "https://app.exemplo.com" };
+const prod = { APP_ENV: "production", FRONTEND_ORIGIN: "https://app.exemplo.com", DATABASE_URL: "postgres://u:p@localhost:5432/agroflux" };
 
 describe("APP_ENV", () => {
   it("usa demo por padrão e recusa valor desconhecido", () => {
@@ -15,7 +15,8 @@ describe("APP_ENV", () => {
     expect(loadConfig(prod).appEnv).toBe("production");
     expect(() => loadConfig({ ...prod, DEMO_RESET_ENABLED: "true" })).toThrow(/DEMO_RESET_ENABLED/);
     expect(() => loadConfig({ ...prod, FRONTEND_ORIGIN: "http://localhost:3000" })).toThrow(/https/);
-    expect(() => loadConfig({ APP_ENV: "staging", FRONTEND_ORIGIN: "https://x.test", RATE_LIMIT_PER_MIN: "0" })).toThrow(/RATE_LIMIT/);
+    expect(() => loadConfig({ ...prod, APP_ENV: "staging", RATE_LIMIT_PER_MIN: "0" })).toThrow(/RATE_LIMIT/);
+    expect(() => loadConfig({ ...prod, DATABASE_URL: "" })).toThrow(/DATABASE_URL/);
   });
 
   it("na demo, /demo/reset continua possível", () => {

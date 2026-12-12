@@ -5,6 +5,7 @@ import { ChainUnavailableError } from "../src/chain/solana.js";
 import { netAmount, offerTerms } from "../src/offers.js";
 import type { Offer, Receivable } from "../src/types.js";
 import { createOne, createPublished, createRegistered, fakeChain, makeApp, TEST_SIGNATURE } from "./helpers.js";
+import { pgMode } from "./pg-mode.js";
 
 type App = Awaited<ReturnType<typeof makeApp>>["app"];
 const verify = (app: App, id: string) => app.inject({ method: "GET", url: `/api/v1/receivables/${id}/verification` });
@@ -30,7 +31,8 @@ describe("GET /api/v1/receivables/:id/verification", () => {
     ]);
   });
 
-  it("detecta documento adulterado no armazenamento", async () => {
+  // No Postgres, o mesmo caso está em store-pg.test.ts.
+  it.skipIf(!!pgMode)("detecta documento adulterado no armazenamento", async () => {
     const built = await makeApp();
     const { id } = await createRegistered(built);
     const r = await get(built.app, id);

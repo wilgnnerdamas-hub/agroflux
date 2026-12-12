@@ -38,7 +38,7 @@ export async function verifyReceivable(store: Store, chain: ChainGateway, id: st
   const memo = onChain?.memo ?? null;
   const parsed = parseMemo(memo);
   const doc = r.documents[0];
-  const file = store.readUpload(doc.id, EXT[doc.mimeType] ?? "");
+  const file = await store.readUpload(doc.id, EXT[doc.mimeType] ?? "");
   const fileSha = file ? sha256Hex(file) : null;
   const ph = payloadHash(r);
 

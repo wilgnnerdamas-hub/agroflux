@@ -8,6 +8,8 @@ import type { AssignmentGateway } from "../src/chain/assignment.js";
 import type { ChainGateway } from "../src/chain/solana.js";
 import { fixedCdi, type CdiProvider } from "../src/pricing/cdi.js";
 import { loadConfig } from "../src/config.js";
+import { openTestPgStore, pgMode } from "./pg-mode.js";
+import type { Store } from "../src/store.js";
 
 export const PDF = Buffer.from("%PDF-1.4\n% documento de teste AgroFlux\n%%EOF\n");
 // v1.2: a registradora simulada recusa documento repetido; cada recebível de teste ganha um PDF próprio.
@@ -84,7 +86,7 @@ export async function createRegistered(built: Awaited<ReturnType<typeof makeApp>
 
 export async function makeApp(
   chain: ChainGateway = fakeChain(),
-  opts: { dataDir?: string; confirmTimeoutMs?: number; env?: Record<string, string>; assignmentGateway?: AssignmentGateway; cdiProvider?: CdiProvider; today?: string; aiCaller?: ClaudeToolCaller } = {},
+  opts: { store?: Store; dataDir?: string; confirmTimeoutMs?: number; env?: Record<string, string>; assignmentGateway?: AssignmentGateway; cdiProvider?: CdiProvider; today?: string; aiCaller?: ClaudeToolCaller } = {},
 ) {
   const dataDir = opts.dataDir ?? fs.mkdtempSync(path.join(os.tmpdir(), "agroflux-test-"));
   const config = loadConfig({ FRONTEND_ORIGIN: "http://localhost:3000", DATA_DIR: dataDir, CLIMATE_SOURCE: "off", ...opts.env });
@@ -93,6 +95,8 @@ export async function makeApp(
   const built = await buildApp({
     config,
     chain,
+    // Com TEST_DB=pglite ou TEST_DATABASE_URL, a suíte inteira roda sobre o Postgres (pendência 10).
+    store: opts.store ?? (pgMode ? await openTestPgStore(dataDir) : undefined),
     confirmTimeoutMs: opts.confirmTimeoutMs,
     assignmentGateway: opts.assignmentGateway,
     cdiProvider: opts.cdiProvider ?? fixedCdi(1490),

@@ -20,6 +20,7 @@ import { createOpenAiCaller } from "./ai/openai.js";
 import { Registrar } from "./registration.js";
 import { routes } from "./routes.js";
 import { Store } from "./store.js";
+import { createPgDb } from "./db/db.js";
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -35,9 +36,18 @@ export interface AppDeps {
   today?: () => string;
   // 11/10: dublê do Claude nos testes (em produção vem de ANTHROPIC_API_KEY).
   aiCaller?: ClaudeToolCaller;
+  // Falha ao gravar no Postgres. O servidor encerra o processo para recarregar o estado do banco.
+  onFatal?: (err: unknown) => void;
 }
 
-export async function buildApp({ config, chain, store = new Store(config.dataDir), confirmTimeoutMs, assignmentGateway, cdiProvider, today, aiCaller }: AppDeps) {
+// Postgres com DATABASE_URL; sem ela, arquivo JSON em DATA_DIR (só a demo).
+export async function openStore(config: Config, onFatal?: (err: unknown) => void): Promise<Store> {
+  if (config.databaseUrl) return Store.openPostgres(createPgDb(config.databaseUrl), { onFatal });
+  return new Store(config.dataDir);
+}
+
+export async function buildApp({ config, chain, store: given, confirmTimeoutMs, assignmentGateway, cdiProvider, today, aiCaller, onFatal }: AppDeps) {
+  const store = given ?? (await openStore(config, onFatal));
   const app = Fastify({
     logger: process.env.NODE_ENV === "test" ? false : { level: "info" },
     // Atrás do proxy do provedor (Railway): o IP do cliente vem de X-Forwarded-For (limite por IP).
@@ -69,6 +79,14 @@ export async function buildApp({ config, chain, store = new Store(config.dataDir
   });
 
   app.setErrorHandler(errorHandler);
+  // Pendência 10: a resposta só sai depois de as mudanças estarem gravadas no banco.
+  app.addHook("onSend", async (_req, _reply, payload) => {
+    await store.flush();
+    return payload;
+  });
+  app.addHook("onClose", async () => {
+    await store.close();
+  });
   app.setNotFoundHandler((_req, reply) => {
     reply.status(404).send({ error: { code: "NOT_FOUND", message: "Rota não encontrada.", details: {} } });
   });

@@ -93,7 +93,7 @@ export class AiService {
   async runDocumentCheck(id: string): Promise<void> {
     const r = getReceivable(this.store, id);
     const doc = r.documents[0];
-    const bytes = this.store.readUpload(doc.id, EXT[doc.mimeType] ?? "");
+    const bytes = await this.store.readUpload(doc.id, EXT[doc.mimeType] ?? "");
     const finish = (patch: Partial<DocumentCheck>) => {
       const cur = getReceivable(this.store, id);
       cur.documentCheck = { ...cur.documentCheck!, ...patch, checkedAt: new Date().toISOString() };

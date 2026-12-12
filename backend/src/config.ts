@@ -18,6 +18,8 @@ export interface Config {
   solanaRpcUrl: string;
   feePayerSecret: string | null;
   dataDir: string;
+  /** Postgres (`DATABASE_URL`). Sem ela, o estado fica em `DATA_DIR/db.json` (só na demo). */
+  databaseUrl: string | null;
   demoResetEnabled: boolean;
   assignmentEnabled: boolean;
   // Função B (§6.4): carteiras de demonstração, mint tBRL-DEMO e programa de escrow. Secrets só no .env.
@@ -54,6 +56,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     solanaRpcUrl: env.SOLANA_RPC_URL || "https://api.devnet.solana.com",
     feePayerSecret: env.SOLANA_FEE_PAYER_SECRET?.trim() || null,
     dataDir: path.resolve(env.DATA_DIR || "./data"),
+    databaseUrl: env.DATABASE_URL?.trim() || null,
     demoResetEnabled: env.DEMO_RESET_ENABLED === "true",
     assignmentEnabled: env.ASSIGNMENT_ENABLED === "true",
     assignment:
@@ -88,6 +91,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 export function assertSafeConfig(c: Config) {
   if (c.appEnv === "demo") return;
   const problems: string[] = [];
+  if (!c.databaseUrl) problems.push("DATABASE_URL é obrigatória fora da demo (Postgres).");
   if (c.demoResetEnabled) problems.push("DEMO_RESET_ENABLED=true só é permitido com APP_ENV=demo.");
   if (c.frontendOrigins.some((o) => !o.startsWith("https://")))
     problems.push("FRONTEND_ORIGIN precisa listar só origens https fora da demo.");

@@ -5,6 +5,7 @@ import { buildConfirmationMemo, confirmationHash, confirmationPayload } from "..
 import { ChainFailure, ChainUnavailableError, type Confirmed } from "../src/chain/solana.js";
 import type { Receivable } from "../src/types.js";
 import { createOne, createRegistered, fakeChain, makeApp, PUBLISH_BODY, sha } from "./helpers.js";
+import { pgMode } from "./pg-mode.js";
 
 type Built = Awaited<ReturnType<typeof makeApp>>;
 const post = (b: Built, url: string, headers: Record<string, string> = {}) => b.app.inject({ method: "POST", url: `/api/v1${url}`, headers });
@@ -46,7 +47,8 @@ describe("POST /receivables/:id/debtor-confirmation", () => {
     const { id } = await createRegistered(b);
     const { token } = await requestLink(b, id);
     expect(JSON.stringify(await rcv(b, id))).not.toContain(token);
-    expect(fs.readFileSync(path.join(b.dataDir, "db.json"), "utf8")).not.toContain(token);
+    const persisted = pgMode ? JSON.stringify(b.store.snapshot()) : fs.readFileSync(path.join(b.dataDir, "db.json"), "utf8");
+    expect(persisted).not.toContain(token);
   });
 
   it("409 antes do registro na Devnet", async () => {

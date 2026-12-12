@@ -162,3 +162,26 @@ Plano em `docs/pendencias-producao.md`. Decisões da gestão em 08/12:
 - Next 15.5.27 → 15.5.29 (corrige uma execução remota de código crítica na otimização de imagens, GHSA-2464-fhr4-w9xw).
   Dependências com alertas altos que ainda restam: `bigint-buffer`, `uuid` e `stream-json`, todas via `@solana/web3.js` v1, sem correção nessa
   linha (a saída é migrar para `@solana/kit`); `postcss` dentro do Next.
+
+### B27 — Postgres como banco do produto (12/12, pendência 10)
+- `DATABASE_URL` liga o Postgres; sem ela, o estado continua em `db.json` (só na demo; fora dela a variável é obrigatória).
+- **Modelo:** o estado fica em memória (leituras e regras de negócio inalteradas). Cada mudança é marcada e gravada
+  no Postgres **numa transação**, e toda resposta da API espera essa gravação (`onSend` → `store.flush()`). Tarefas em
+  segundo plano (registro on-chain, cessão) também gravam logo em seguida.
+- **Falha ao gravar:** o store trava e o servidor encerra (`onFatal` → `process.exit(1)`). O Railway reinicia e o estado
+  volta do banco. Assim, nenhuma resposta confirma dado que não foi gravado.
+- **Por que assim e não acesso assíncrono direto ao banco:** os ~110 pontos de leitura e escrita dos serviços continuam
+  síncronos, com as mesmas garantias contra corrida de hoje. O risco da migração fica baixo.
+  **Limite:** uma instância por banco (que já era o caso, por causa das tarefas em memória). Escalar para várias
+  instâncias exige repositório assíncrono com travas por linha, junto com a fila de tarefas (pendência 12).
+- **Esquema** (`src/db/migrations.ts`): recebíveis e propostas em `jsonb`, com colunas indexadas (distribuidora, status,
+  hash do documento); chaves de idempotência, assinaturas enviadas, links de aceite (só o hash do token),
+  configurações, receita, contadores e **documentos em `bytea`**, que saem do volume e passam a entrar no backup.
+  As migrações rodam ao subir, numa transação com trava (`pg_advisory_xact_lock`).
+- **Testes:** `npm run test:pg` roda a suíte inteira sobre o PGlite (Postgres em WebAssembly). Depois de cada teste, o estado é
+  recarregado do banco e comparado com a memória: uma mudança não gravada vira falha (conferido sabotando
+  `putOffers`). Na CI, o job `backend-postgres` faz o mesmo contra um Postgres 16 real. `tests/store-pg.test.ts`
+  cobre migrações, reinício, documento adulterado no banco, token nunca em claro, reset, importação e falha de gravação.
+- **Importação:** `npm run db:import-json` copia um `db.json` e os uploads para o Postgres (recusa destino com dados sem `--force`).
+- **Falta para fechar o item 10:** criar o Postgres no Railway (ambiente staging), ligar o backup diário e **testar uma
+  restauração**.

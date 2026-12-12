@@ -32,6 +32,33 @@ jobs:
       # Falha só em vulnerabilidade crítica; as altas restantes vêm do @solana/web3.js v1 (ver docs/pendencias-producao.md).
       - run: npm audit --omit=dev --audit-level=critical
 
+  # Pendência 10 (B27): a suíte inteira sobre um Postgres real, comparando banco e memória depois de cada teste.
+  backend-postgres:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: agroflux_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/agroflux_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm test
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

@@ -2,10 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { form, makeApp, PDF, sha, uniquePdf, validInput } from "./helpers.js";
+import { pgMode } from "./pg-mode.js";
 
 describe("POST /api/v1/receivables", () => {
   it("cria o recebível com documento, hash e eventos", async () => {
-    const { app, dataDir } = await makeApp();
+    const built = await makeApp();
+    const { app, dataDir } = built;
     const res = await app.inject({
       method: "POST",
       url: "/api/v1/receivables",
@@ -27,7 +29,8 @@ describe("POST /api/v1/receivables", () => {
     expect(r.debtorConfirmation).toEqual({ status: "none", isSimulated: true, requestedAt: null, expiresAt: null, respondedAt: null, chain: null });
     expect(r.assignment).toMatchObject({ status: "none", isSimulated: true, cluster: "devnet", settlementAsset: "tBRL-DEMO", tokenMint: null });
     // Arquivo guardado de forma privada.
-    expect(fs.readdirSync(path.join(dataDir, "uploads"))).toHaveLength(1);
+    if (pgMode) expect(await built.store.readUpload(r.documents[0].id, ".pdf")).not.toBeNull();
+    else expect(fs.readdirSync(path.join(dataDir, "uploads"))).toHaveLength(1);
   });
 
   it("recusa hash divergente sem salvar nada", async () => {
@@ -105,7 +108,8 @@ describe("GET /api/v1/receivables e /:id", () => {
 });
 
 describe("migração de dados da v1.0", () => {
-  it("completa debtorConfirmation e assignment ao carregar um db.json antigo", async () => {
+  // Só o arquivo JSON tem dados da v1.0; o Postgres nasceu depois (B27).
+  it.skipIf(!!pgMode)("completa debtorConfirmation e assignment ao carregar um db.json antigo", async () => {
     const { app, dataDir } = await makeApp();
     const created = (await app.inject({ method: "POST", url: "/api/v1/receivables", payload: form(validInput()) })).json();
     const file = path.join(dataDir, "db.json");

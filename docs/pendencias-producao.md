@@ -33,8 +33,8 @@ Dependência externa: **ext** (parceiro, jurídico ou regulador); sem marca, dep
 
 | # | Pendência | Hoje | Esforço |
 |---|---|---|---|
-| 10 | **Banco de dados de verdade** (Postgres), com migrações, transações e backup diário testado | Arquivo JSON único (`backend/src/store.ts`) | M |
-| 11 | **Armazenamento de documentos** criptografado, com controle de acesso e retenção | Pasta `data/uploads` no volume | P |
+| 10 | **Banco de dados de verdade** (Postgres), com migrações, transações e backup diário testado | 🟡 12/12: Postgres com migrações e gravação transacional (B27). Falta: banco no Railway, backup diário e teste de restauração | M |
+| 11 | **Armazenamento de documentos** criptografado, com controle de acesso e retenção | 🟡 12/12: documentos no Postgres (`bytea`, entram no backup). Falta: criptografia, retenção e controle de acesso | P |
 | 12 | **Fila de tarefas** para as transações on-chain (repetição, retomada, sem perder trabalho em deploy) | Tarefas em memória no processo | M |
 | 13 | **Ambientes separados**: desenvolvimento, homologação (Devnet) e produção (mainnet) | Só produção-demo na Devnet | P |
 | 14 | **Observabilidade**: logs estruturados, métricas, alertas (falha de RPC, saldo da carteira, erros de liquidação) e trilha de auditoria de ações de usuário | Logs básicos | M |
