@@ -60,7 +60,8 @@ jobs:
       - run: npm test
 
   frontend:
-    runs-on: ubuntu-latest
+    # Playwright 1.56 não suporta o Ubuntu 26.04 (ubuntu-latest desde dez/2026).
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: frontend
