@@ -4,7 +4,8 @@
 // Protótipo aprovado em 12/12/2026 ("AgroFlux — telas de acesso", versão 2).
 import Link from "next/link";
 import type { InputHTMLAttributes, ReactNode } from "react";
-import { ArrowRight, Check, Loader2, Lock, ShieldCheck, SquareCheckBig, Sprout } from "lucide-react";
+import { ArrowRight, Check, Loader2, Lock, ShieldCheck, SquareCheckBig } from "lucide-react";
+import { AGROFLUX_COLORS, AgroFluxLogo } from "@/components/AgroFluxLogo";
 import { useI18n } from "@/lib/i18n";
 import { LanguageToggle } from "@/components/AppShell";
 import { cx } from "@/components/ui";
@@ -18,11 +19,9 @@ function BrandPanel() {
   const trustIcons = [Lock, ShieldCheck, SquareCheckBig];
   return (
     <aside className="agf-auth-panel flex flex-[1_1_520px] flex-col justify-between gap-8 bg-ink px-6 py-8 text-white sm:px-12 sm:py-10">
-      <Link href="/" className="flex items-center gap-2.5 text-[17px] font-semibold text-white">
-        <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-brand">
-          <Sprout className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden />
-        </span>
-        {t.shell.brand}
+      <Link href="/" className="self-start" aria-label="AgroFlux">
+        {/* Sobre fundo escuro: folha menta e nome branco (regra de contraste da marca). */}
+        <AgroFluxLogo variant="lockup" size={34} color={AGROFLUX_COLORS.mint} textColor="#FFFFFF" aria-hidden />
       </Link>
       <div className="flex max-w-[460px] flex-col gap-7">
         <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#9dc0ac]">{a.panelEyebrow}</span>

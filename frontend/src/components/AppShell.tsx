@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, Sprout } from "lucide-react";
+import { ArrowLeftRight } from "lucide-react";
+import { AGROFLUX_COLORS, AgroFluxLogo } from "./AgroFluxLogo";
 import { api, API_MODE } from "@/lib/api";
 import { useI18n, type Locale } from "@/lib/i18n";
 import { PRODUCT } from "@/lib/env";
@@ -83,13 +84,11 @@ export function LanguageToggle() {
 }
 
 function Brand({ alwaysText }: { alwaysText?: boolean }) {
-  const { t } = useI18n();
+  // Logo oficial "Traço" (13/12): lockup no cabeçalho; no celular estreito, só a folha.
   return (
-    <Link href="/" className="flex shrink-0 items-center gap-2.5 font-semibold text-ink">
-      <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-brand text-brand">
-        <Sprout className="h-4 w-4" strokeWidth={1.5} aria-hidden />
-      </span>
-      <span className={alwaysText ? undefined : "hidden sm:inline"}>{t.shell.brand}</span>
+    <Link href="/" className="flex shrink-0 items-center text-ink" aria-label="AgroFlux">
+      <AgroFluxLogo variant="lockup" size={32} color={AGROFLUX_COLORS.green} className={alwaysText ? undefined : "hidden sm:block"} aria-hidden />
+      {!alwaysText && <AgroFluxLogo variant="mark" size={32} color={AGROFLUX_COLORS.green} className="sm:hidden" aria-hidden />}
     </Link>
   );
 }

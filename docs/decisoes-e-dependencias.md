@@ -234,3 +234,10 @@ Plano em `docs/pendencias-producao.md`. Decisões da gestão em 08/12:
 - A página mostra as carteiras, o programa e os números **da demo** na Devnet. Para distribuidora e financiador do produto
   não tem uso e ainda cortava o cabeçalho. No produto, sai do menu e deixa de ser pública (só a AgroFlux abre); na demo
   continua igual. Quando houver dados reais, uma página pública de transparência pode voltar com outro conteúdo.
+
+### F27 — Nova logo "Traço" (13/12)
+- Logo oficial criada pela gestão (folha em traços paralelos) substitui o broto do lucide. Arquivos da marca em
+  `docs/marca/` (SVGs e regras de uso); componente `src/components/AgroFluxLogo.tsx` copiado sem alterar os traços.
+- Cabeçalho: lockup verde com 32 px (mínimo da folha completa); no celular, só a folha. Telas de acesso: lockup menta
+  com nome branco sobre o painel escuro. Favicon (`favicon.ico` + `icon.svg`), `apple-icon.png` (180) e `manifest.ts`
+  com os ícones de 192 e 512. Vale na demo e no produto (e2e 16/16).
