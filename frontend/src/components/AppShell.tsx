@@ -1,5 +1,6 @@
 "use client";
 
+import { PageLoading } from "@/components/PageLoader";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -164,8 +165,9 @@ function allowedFor(kind: OrgKind, pathname: string): boolean {
 function Loading() {
   const { t } = useI18n();
   return (
-    <div className="flex min-h-screen items-center justify-center text-sm text-muted" role="status">
-      {t.auth.loading}
+    <div className="min-h-screen" role="status">
+      <span className="sr-only">{t.auth.loading}</span>
+      <PageLoading />
     </div>
   );
 }

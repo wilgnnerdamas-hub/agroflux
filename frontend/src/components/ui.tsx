@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { AlertTriangle, Check, ChevronDown, Copy, ExternalLink, Info, Loader2, RefreshCw, XCircle, CheckCircle2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { usePageLoading } from "@/components/PageLoader";
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
@@ -149,6 +150,7 @@ export function Skeleton({ className }: { className?: string }) {
 
 export function LoadingBlock({ label, lines = 3 }: { label?: string; lines?: number }) {
   const { t } = useI18n();
+  usePageLoading(true);
   return (
     <div role="status" aria-live="polite" className="space-y-3">
       <span className="sr-only">{label ?? t.common.loading}</span>

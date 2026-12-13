@@ -251,3 +251,12 @@ Plano em `docs/pendencias-producao.md`. Decisões da gestão em 08/12:
   reenviar, confere se a assinatura anterior entrou (sem memo duplicado). Sem saldo ou transação rejeitada não repete.
 - Sem tabela de fila separada: o estado `pending` do recebível no Postgres já é a fila, e a retomada ao subir já existia.
   A cessão (função B) segue como está, desligada no produto até a pendência 7.
+
+### F28 — Carregamento com a folha animada (13/12)
+- Enquanto a tela busca os dados, a folha da marca se desenha no centro, sobre um véu translúcido (creme a 82% com
+  desfoque), com "Carregando…" embaixo. Escolhas da gestão na prévia: ciclo de 2,8 s (o arquivo da marca usa 7 s), véu
+  sobre a tela, com texto. Traços copiados de `agroflux-mark-animated.svg`, sem alteração.
+- `src/components/PageLoader.tsx`: um véu único no layout (`PageLoaderHost`); `LoadingBlock`, a lista da distribuidora
+  e a espera da sessão o pedem. Só aparece depois de 0,3 s (telas rápidas não piscam) e some com esmaecimento de 0,3 s.
+  Não bloqueia cliques. Com animações desligadas no sistema, a folha fica inteira e pulsa de leve.
+- Botões com "carregando" seguem como estão. e2e 20/20 (novo `tests/loader.spec.ts`).

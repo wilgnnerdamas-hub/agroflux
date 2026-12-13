@@ -253,3 +253,18 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .agf-pop { animation: none; }
 }
+
+/* Carregamento com a folha da marca (F28) */
+.agf-veil { background: color-mix(in srgb, var(--color-bg) 82%, transparent); backdrop-filter: blur(3px); }
+.agf-veil svg { overflow: visible; }
+.agf-leaf path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: agf-leaf 2.8s cubic-bezier(.6,.05,.3,1) infinite; }
+@keyframes agf-leaf {
+  0% { stroke-dashoffset: 1; opacity: 1; }
+  45%, 84% { stroke-dashoffset: 0; opacity: 1; }
+  96%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes agf-leaf-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) {
+  .agf-leaf path { animation: none; stroke-dashoffset: 0; }
+  .agf-leaf { animation: agf-leaf-pulse 1.6s ease-in-out infinite; }
+}

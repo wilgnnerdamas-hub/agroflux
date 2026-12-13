@@ -1,5 +1,6 @@
 "use client";
 
+import { PageLoading } from "@/components/PageLoader";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, FileStack, Plus } from "lucide-react";
@@ -321,6 +322,7 @@ export default function DistributorDashboard() {
         {!data && state.status === "loading" && (
           <div className="rounded-[14px] border border-border bg-surface p-5" role="status">
             <span className="sr-only">{d.loadingList}</span>
+            <PageLoading />
             <Skeleton className="w-full" />
             <Skeleton className="mt-3 w-2/3" />
           </div>

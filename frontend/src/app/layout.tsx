@@ -1,3 +1,4 @@
+import { PageLoaderHost } from "@/components/PageLoader";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <I18nProvider>
           <SessionProvider>
             <AppShell>{children}</AppShell>
+            <PageLoaderHost />
           </SessionProvider>
         </I18nProvider>
       </body>
