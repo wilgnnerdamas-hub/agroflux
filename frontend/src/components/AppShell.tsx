@@ -151,7 +151,8 @@ function PublicShell({ children }: { children: React.ReactNode }) {
 /** Telas de acesso: trazem o próprio layout (painel da marca). */
 const AUTH_PATHS = ["/entrar", "/convite/", "/conta/2fa"];
 /** Páginas públicas também no produto. */
-const PUBLIC_PATHS = ["/verificar", "/transparencia", "/confirmar/"];
+// "Transparência" mostra as carteiras e os números da demo: no produto fica fora do menu e só a AgroFlux abre (F26).
+const PUBLIC_PATHS = ["/verificar", "/confirmar/"];
 
 /** Áreas de cada tipo de empresa. "Minha conta" vale para todas. */
 function allowedFor(kind: OrgKind, pathname: string): boolean {
@@ -233,7 +234,7 @@ function MainShell({ pathname, children }: { pathname: string; children: React.R
             ]
           : [];
   nav.push({ href: "/verificar", label: t.shell.navVerify, active: pathname === "/verificar" });
-  nav.push({ href: "/transparencia", label: t.shell.navTransparency, active: pathname === "/transparencia" });
+  if (!PRODUCT) nav.push({ href: "/transparencia", label: t.shell.navTransparency, active: pathname === "/transparencia" });
 
   return (
     <div className="flex min-h-screen flex-col">

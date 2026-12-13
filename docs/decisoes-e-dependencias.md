@@ -229,3 +229,8 @@ Plano em `docs/pendencias-producao.md`. Decisões da gestão em 08/12:
   empresas (convite, 2FA, redirecionamentos, sair, entrar com código, erro e convite inválido, celular e inglês).
 - **Pendente:** revisar no produto os textos que ainda falam de demonstração (avisos de recebível fictício, carteiras demo,
   transparência, painel); o resumo do convite não traz quem convidou (exigiria mudar o §16.2); e2e do produto no CI.
+
+### F26 — "Transparência" fora do menu do produto (13/12)
+- A página mostra as carteiras, o programa e os números **da demo** na Devnet. Para distribuidora e financiador do produto
+  não tem uso e ainda cortava o cabeçalho. No produto, sai do menu e deixa de ser pública (só a AgroFlux abre); na demo
+  continua igual. Quando houver dados reais, uma página pública de transparência pode voltar com outro conteúdo.
