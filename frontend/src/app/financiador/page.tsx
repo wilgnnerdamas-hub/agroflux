@@ -8,18 +8,38 @@ import { useI18n } from "@/lib/i18n";
 import { useRole } from "@/lib/role";
 import { PRODUCT } from "@/lib/env";
 import { useAsync } from "@/lib/useAsync";
-import { useEffect } from "react";
+import { Suspense, useEffect, useMemo } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { applyFilters, filtersFromParams, filtersToQuery, type MarketFilters as Filters } from "@/lib/marketFilters";
+import { MarketFilters } from "@/components/funder/MarketFilters";
 import { Card, EmptyState, ErrorState, LoadingBlock, PageHeader } from "@/components/ui";
 import { RatingBadge } from "@/components/RiskCard";
 
 const POLL_MS = 8000;
 
 export default function MarketplacePage() {
+  return (
+    <Suspense fallback={<LoadingBlock />}>
+      <Marketplace />
+    </Suspense>
+  );
+}
+
+function Marketplace() {
   const { t } = useI18n();
   const f = t.funder;
   const { funderId, funderName } = useRole();
   const { state, reload } = useAsync(() => api.getMarketplace(funderId), [funderId]);
   const data = state.data;
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const filters = useMemo(() => filtersFromParams(new URLSearchParams(params.toString())), [params]);
+  const setFilters = (next: Filters) => {
+    const q = filtersToQuery(next);
+    router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
+  };
+  const items = useMemo(() => (data ? applyFilters(data.items, filters) : []), [data, filters]);
 
   // Novos recebíveis publicados aparecem sozinhos.
   useEffect(() => {
@@ -38,9 +58,14 @@ export default function MarketplacePage() {
           <EmptyState icon={<Inbox className="h-10 w-10" aria-hidden />} title={f.empty}>{PRODUCT ? f.emptyHintProduct : f.emptyHint}</EmptyState>
         )}
 
-        {data && data.items.length > 0 && (
+        {data && data.items.length > 0 && <MarketFilters filters={filters} onChange={setFilters} items={data.items} shown={items.length} />}
+        {data && data.items.length > 0 && items.length === 0 && (
+          <p className="rounded-[14px] border border-dashed border-border px-4 py-8 text-center text-sm text-muted" data-testid="filter-empty">{f.filters.none}</p>
+        )}
+
+        {items.length > 0 && (
           <ul className="grid gap-4 md:grid-cols-2" data-testid="market-list">
-            {data.items.map((it) => {
+            {items.map((it) => {
               const r = it.receivable;
               return (
                 <li key={r.id}>

@@ -272,3 +272,13 @@ Plano em `docs/pendencias-producao.md`. Decisões da gestão em 08/12:
   produto e opcionais na demo; o passaporte mostra a chave e a parcela. e2e 22/22.
 - A chave de acesso fica só fora da cadeia. Ela traz o CNPJ do emitente (a distribuidora), não dados do produtor.
 - Próximos: item 20 (verificador público por chave + parcela) e item 17 (ler a chave direto do XML).
+
+### F30 — Filtros da lista do investidor (13/12)
+- `/financiador`: risco (AA–A, B–C, D–H), vence em (até 90, 91–180, mais de 180 dias a partir de hoje), valor de face
+  (até R$ 100 mil, R$ 100–500 mil, acima de R$ 500 mil) e minha proposta (sem proposta minha, com proposta minha, com
+  concorrência = proposta de outro financiador). Em "Mais filtros": UF, insumo e distribuidora (só opções presentes).
+  Ordenação: vencimento (padrão), maior valor, melhor rating, mais recentes. Contador e "Limpar filtros".
+- Tudo no navegador sobre o `GET /marketplace` (contrato não muda): `src/lib/marketFilters.ts` e
+  `src/components/funder/MarketFilters.tsx`. Estado na URL (`?risco=low&proposta=mine…`) para compartilhar; sobrevive à
+  atualização automática da lista. No celular, o painel começa recolhido atrás de "Filtros". Safra e taxa ficaram de
+  fora (quase todos os títulos são da mesma safra; a taxa só existe depois de uma proposta). e2e 24/24.
