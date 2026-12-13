@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/AppShell";
 import { I18nProvider } from "@/lib/i18n";
+import { SessionProvider } from "@/lib/session";
 
 // Geist e Geist Mono: fontes de toda a interface (tokens em globals.css).
 const geist = Geist({ subsets: ["latin"], weight: ["300", "400", "500", "600"], variable: "--font-geist" });
@@ -18,7 +19,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="pt-BR" className={`${geist.variable} ${geistMono.variable}`}>
       <body>
         <I18nProvider>
-          <AppShell>{children}</AppShell>
+          <SessionProvider>
+            <AppShell>{children}</AppShell>
+          </SessionProvider>
         </I18nProvider>
       </body>
     </html>

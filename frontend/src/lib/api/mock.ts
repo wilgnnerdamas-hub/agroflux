@@ -215,9 +215,28 @@ export function resetMockStore() {
   save();
 }
 
+// Contas e sessão (§16) existem só fora da demo, contra o backend real: o mock não simula login.
+const noAuth = async (): Promise<never> => {
+  throw new ApiError("BACKEND_NOT_CONNECTED", "Login só funciona com o backend real (fora do modo mock).");
+};
+
 export function createMockApi(): AgroFluxApi {
   return {
     mode: "mock",
+    login: noAuth,
+    verifyMfa: noAuth,
+    me: noAuth,
+    setupMfa: noAuth,
+    enableMfa: noAuth,
+    logout: noAuth,
+    changePassword: noAuth,
+    getInvitation: noAuth,
+    acceptInvitation: noAuth,
+    listOrgUsers: noAuth,
+    inviteOrgUser: noAuth,
+    adminOrganizations: noAuth,
+    adminCreateOrganization: noAuth,
+    adminInviteToOrganization: noAuth,
     async health() {
       await delay(150, 300);
       return {

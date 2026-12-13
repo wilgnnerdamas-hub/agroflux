@@ -234,3 +234,22 @@ body {
   .lp-marquee { overflow-x: auto; }
   .lp-marquee-track { animation: none; }
 }
+
+/* Telas de acesso (produto, §16) */
+.agf-auth-panel {
+  background-image: radial-gradient(rgba(157, 192, 172, 0.16) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.agf-dots {
+  background-image: radial-gradient(#d3e0d7 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+@keyframes agf-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  70% { transform: scale(1.08); }
+  100% { transform: scale(1); opacity: 1; }
+}
+.agf-pop { animation: agf-pop 0.5s var(--ease-agf) both; }
+@media (prefers-reduced-motion: reduce) {
+  .agf-pop { animation: none; }
+}

@@ -25,11 +25,43 @@ import type {
   Receivable,
   ReceivableList,
   Verification,
+  InvitationLink,
+  InvitationSummary,
+  LoginResult,
+  Me,
+  Organization,
+  OrgFunderType,
+  OrgKind,
+  Session,
+  User,
+  UserRole,
 } from "../types";
+
+export interface NewOrganizationInput {
+  kind: OrgKind;
+  name: string;
+  taxId?: string;
+  funderType?: OrgFunderType;
+}
 
 /** Única porta de entrada do frontend para a API (§5 do contrato). */
 export interface AgroFluxApi {
   readonly mode: "http" | "mock";
+  // v1.4 (§16.2): só fora da demo.
+  login(email: string, password: string): Promise<LoginResult>;
+  verifyMfa(challenge: string, code: string): Promise<Session>;
+  me(): Promise<Me>;
+  setupMfa(): Promise<{ secret: string; otpauthUrl: string }>;
+  enableMfa(code: string): Promise<Me>;
+  logout(): Promise<void>;
+  changePassword(currentPassword: string, newPassword: string): Promise<void>;
+  getInvitation(token: string): Promise<InvitationSummary>;
+  acceptInvitation(token: string, name: string, password: string): Promise<Session>;
+  listOrgUsers(): Promise<{ items: User[] }>;
+  inviteOrgUser(email: string, role: UserRole): Promise<InvitationLink>;
+  adminOrganizations(): Promise<{ items: Organization[] }>;
+  adminCreateOrganization(input: NewOrganizationInput): Promise<Organization>;
+  adminInviteToOrganization(orgId: string, email: string, role: UserRole): Promise<InvitationLink>;
   health(): Promise<Health>;
   listReceivables(distributorId?: string): Promise<ReceivableList>;
   createReceivable(input: CreateReceivableInput, document: File, clientSha256?: string): Promise<Receivable>;

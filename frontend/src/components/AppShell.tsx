@@ -1,12 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowLeftRight, Sprout } from "lucide-react";
 import { api, API_MODE } from "@/lib/api";
 import { useI18n, type Locale } from "@/lib/i18n";
+import { PRODUCT } from "@/lib/env";
 import { roleFromPath, useRole } from "@/lib/role";
+import { homeFor, useSession } from "@/lib/session";
+import type { OrgKind } from "@/lib/types";
+import { UserMenu } from "./auth/UserMenu";
 import { DemoStrip } from "./DemoNotice";
 import { cx } from "./ui";
 
@@ -142,12 +146,73 @@ function PublicShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+// ---------- Produto (fora da demo, §16) ----------
+
+/** Telas de acesso: trazem o próprio layout (painel da marca). */
+const AUTH_PATHS = ["/entrar", "/convite/", "/conta/2fa"];
+/** Páginas públicas também no produto. */
+const PUBLIC_PATHS = ["/verificar", "/transparencia", "/confirmar/"];
+
+/** Áreas de cada tipo de empresa. "Minha conta" vale para todas. */
+function allowedFor(kind: OrgKind, pathname: string): boolean {
+  if (pathname.startsWith("/conta")) return true;
+  if (kind === "platform") return true;
+  if (kind === "funder") return pathname.startsWith("/financiador");
+  return pathname.startsWith("/distribuidor") || pathname.startsWith("/recebiveis");
+}
+
+function Loading() {
   const { t } = useI18n();
+  return (
+    <div className="flex min-h-screen items-center justify-center text-sm text-muted" role="status">
+      {t.auth.loading}
+    </div>
+  );
+}
+
+/** Sem sessão: /entrar (com volta). 2FA pendente: /conta/2fa. Área de outro tipo de empresa: a tela inicial da sua. */
+function ProductGate({ pathname, children }: { pathname: string; children: React.ReactNode }) {
+  const router = useRouter();
+  const { status, me, signedOut } = useSession();
+  const target =
+    status === "anonymous"
+      ? pathname === "/" || signedOut
+        ? "/entrar"
+        : `/entrar?next=${encodeURIComponent(pathname)}`
+      : status === "ready" && me
+        ? me.mfaSetupRequired
+          ? "/conta/2fa"
+          : pathname === "/" || !allowedFor(me.organization.kind, pathname)
+            ? homeFor(me)
+            : null
+        : null;
+  useEffect(() => {
+    if (target) router.replace(target);
+  }, [target, router]);
+  if (status !== "ready" || target) return <Loading />;
+  return <>{children}</>;
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { role: storedRole, distributorName, funderName } = useRole();
   if (pathname.startsWith("/confirmar/")) return <PublicShell>{children}</PublicShell>;
+  if (PRODUCT) {
+    if (AUTH_PATHS.some((p) => pathname.startsWith(p))) return <>{children}</>;
+    if (PUBLIC_PATHS.some((p) => pathname.startsWith(p))) return <MainShell pathname={pathname}>{children}</MainShell>;
+    return (
+      <ProductGate pathname={pathname}>
+        <MainShell pathname={pathname}>{children}</MainShell>
+      </ProductGate>
+    );
+  }
   if (pathname === "/") return <LandingShell>{children}</LandingShell>;
+  return <MainShell pathname={pathname}>{children}</MainShell>;
+}
+
+function MainShell({ pathname, children }: { pathname: string; children: React.ReactNode }) {
+  const { t } = useI18n();
+  const { role: storedRole, distributorName, funderName } = useRole();
+  const { status } = useSession();
 
   const role = roleFromPath(pathname) ?? storedRole;
   const nav =
@@ -162,7 +227,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             { href: "/financiador/carteira", label: t.shell.navPortfolio, active: pathname === "/financiador/carteira" },
           ]
         : role === "admin"
-          ? [{ href: "/admin", label: t.shell.navAdmin, active: pathname.startsWith("/admin") }]
+          ? [
+              { href: "/admin", label: t.shell.navAdmin, active: pathname === "/admin" },
+              ...(PRODUCT ? [{ href: "/admin/empresas", label: t.auth.companies, active: pathname.startsWith("/admin/empresas") }] : []),
+            ]
           : [];
   nav.push({ href: "/verificar", label: t.shell.navVerify, active: pathname === "/verificar" });
   nav.push({ href: "/transparencia", label: t.shell.navTransparency, active: pathname === "/transparencia" });
@@ -198,7 +266,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </nav>
           <div className="ml-auto flex h-14 shrink-0 items-center gap-1.5 sm:ml-0 sm:h-auto sm:gap-3">
             <ConnectionDot />
-            {role && (
+            {PRODUCT && status === "ready" && <UserMenu />}
+            {PRODUCT && status === "anonymous" && (
+              <Link href="/entrar" className="rounded-full border border-border px-3 py-1 text-xs font-medium text-ink hover:border-ink">
+                {t.auth.signIn}
+              </Link>
+            )}
+            {!PRODUCT && role && (
               <Link
                 href="/"
                 className="inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-1 text-xs text-muted transition-colors hover:border-ink hover:text-ink sm:px-3"

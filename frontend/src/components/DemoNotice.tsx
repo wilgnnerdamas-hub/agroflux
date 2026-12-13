@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { PRODUCT } from "@/lib/env";
 
 /** Painel lateral "Sobre a demo": o único lugar com todos os avisos de simulação (R8 e §6.4 do contrato v1.2). */
 function AboutDrawer({ onClose }: { onClose: () => void }) {
@@ -50,7 +51,12 @@ function AboutDrawer({ onClose }: { onClose: () => void }) {
 }
 
 /** Faixa fina e fixa no topo de todas as telas. */
-export function DemoStrip({ width = "max-w-[1200px]" }: { width?: string }) {
+/** Faixa "demo" no topo. Fora da demo (produto, G5) não aparece. */
+export function DemoStrip(props: { width?: string }) {
+  return PRODUCT ? null : <DemoStripInner {...props} />;
+}
+
+function DemoStripInner({ width = "max-w-[1200px]" }: { width?: string }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   return (

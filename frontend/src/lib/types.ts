@@ -53,9 +53,13 @@ export type DocumentKind = "test_invoice" | "test_contract" | "other";
 export type FunderType = "simulated_fidc" | "simulated_bank" | "simulated_cooperative";
 export type OfferStatus = "available" | "selected" | "unavailable";
 // v1.2 (§3.13)
-export type FunderId = "fnd_a" | "fnd_b" | "fnd_c";
+/** v1.4: fora da demo, empresas reais têm id `org_…` (§16.4). */
+export type OrgId = `org_${string}`;
+export type DemoFunderId = "fnd_a" | "fnd_b" | "fnd_c";
+export type FunderId = DemoFunderId | OrgId;
 // v1.3 (§15.4)
-export type DistributorId = "dst_a" | "dst_b" | "dst_c";
+export type DemoDistributorId = "dst_a" | "dst_b" | "dst_c";
+export type DistributorId = DemoDistributorId | OrgId;
 export type Rating = "AA" | "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H";
 export type FunderMode = "interactive" | "automatic";
 
@@ -705,4 +709,55 @@ export interface DocumentVerification {
     payment?: (ProofLink & { paidAt: string | null }) | null;
   } | null;
   onChainLock: { checked: boolean; exists: boolean; address: string | null; explorerUrl: string | null; funder: string | null; funderName: string | null };
+}
+
+// ---------- v1.4 (§16): contas, sessão e empresas (fora da demo) ----------
+
+export type OrgKind = "distributor" | "funder" | "platform";
+export type OrgFunderType = "fidc" | "bank" | "cooperative" | "other";
+export type UserRole = "admin" | "member";
+
+export interface Organization {
+  id: OrgId;
+  kind: OrgKind;
+  name: string;
+  taxId: string | null;
+  funderType: OrgFunderType | null;
+  createdAt: string;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  organizationId: OrgId;
+  role: UserRole;
+  mfaEnabled: boolean;
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
+export interface Me {
+  user: User;
+  organization: Organization;
+  mfaSetupRequired: boolean;
+}
+
+export interface Session extends Me {
+  token: string;
+  expiresAt: string;
+}
+
+export type LoginResult = Session | { mfaRequired: true; challenge: string };
+
+export interface InvitationSummary {
+  email: string;
+  role: UserRole;
+  organization: { name: string; kind: OrgKind };
+  expiresAt: string;
+}
+
+export interface InvitationLink {
+  invitationUrl: string;
+  expiresAt: string;
 }

@@ -27,9 +27,26 @@ import type {
   Receivable,
   ReceivableList,
   Verification,
+  InvitationLink,
+  InvitationSummary,
+  LoginResult,
+  Me,
+  Organization,
+  Session,
+  User,
 } from "../types";
+import { PRODUCT } from "../env";
+import { clearToken, getToken, SESSION_EXPIRED_EVENT } from "../token";
 
 const TIMEOUT_MS = 20_000;
+
+function authHeader(): Record<string, string> {
+  if (!PRODUCT || typeof window === "undefined") return {};
+  const token = getToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+const json = (body: unknown): RequestInit => ({ body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
 
 export function createHttpApi(baseUrl: string): AgroFluxApi {
   const base = baseUrl.replace(/\/+$/, "");
@@ -42,7 +59,7 @@ export function createHttpApi(baseUrl: string): AgroFluxApi {
       res = await fetch(`${base}${path}`, {
         ...init,
         signal: controller.signal,
-        headers: { Accept: "application/json", ...(init.headers ?? {}) },
+        headers: { Accept: "application/json", ...authHeader(), ...(init.headers ?? {}) },
         cache: "no-store",
       });
     } catch {
@@ -60,12 +77,37 @@ export function createHttpApi(baseUrl: string): AgroFluxApi {
     } catch {
       /* corpo vazio ou não-JSON */
     }
-    if (!res.ok) throw ApiError.fromBody(res.status, body);
+    if (!res.ok) {
+      const err = ApiError.fromBody(res.status, body);
+      // Sessão vencida ou revogada: limpa o token e avisa o app, que leva para /entrar (§16.5).
+      if (PRODUCT && err.code === "UNAUTHENTICATED" && getToken()) {
+        clearToken();
+        window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+      }
+      throw err;
+    }
     return body as T;
   }
 
   return {
     mode: "http",
+    // v1.4 (§16.2): contas e sessão.
+    login: (email, password) => request<LoginResult>("/auth/login", { method: "POST", ...json({ email, password }) }),
+    verifyMfa: (challenge, code) => request<Session>("/auth/mfa/verify", { method: "POST", ...json({ challenge, code }) }),
+    me: () => request<Me>("/auth/me"),
+    setupMfa: () => request<{ secret: string; otpauthUrl: string }>("/auth/mfa/setup", { method: "POST", ...json({}) }),
+    enableMfa: (code) => request<Me>("/auth/mfa/enable", { method: "POST", ...json({ code }) }),
+    logout: () => request<void>("/auth/logout", { method: "POST", ...json({}) }),
+    changePassword: (currentPassword, newPassword) => request<void>("/auth/password", { method: "POST", ...json({ currentPassword, newPassword }) }),
+    getInvitation: (token) => request<InvitationSummary>(`/auth/invitations/${encodeURIComponent(token)}`),
+    acceptInvitation: (token, name, password) =>
+      request<Session>(`/auth/invitations/${encodeURIComponent(token)}/accept`, { method: "POST", ...json({ name, password }) }),
+    listOrgUsers: () => request<{ items: User[] }>("/organization/users"),
+    inviteOrgUser: (email, role) => request<InvitationLink>("/organization/invitations", { method: "POST", ...json({ email, role }) }),
+    adminOrganizations: () => request<{ items: Organization[] }>("/admin/organizations"),
+    adminCreateOrganization: (input) => request<Organization>("/admin/organizations", { method: "POST", ...json(input) }),
+    adminInviteToOrganization: (orgId, email, role) =>
+      request<InvitationLink>(`/admin/organizations/${encodeURIComponent(orgId)}/invitations`, { method: "POST", ...json({ email, role }) }),
     health: () => request<Health>("/health"),
     listReceivables: (distributorId) => request<ReceivableList>(`/receivables${distributorId ? `?distributorId=${encodeURIComponent(distributorId)}` : ""}`),
     getReceivable: (id) => request<Receivable>(`/receivables/${encodeURIComponent(id)}`),

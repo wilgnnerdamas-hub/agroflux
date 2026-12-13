@@ -106,6 +106,7 @@ Novas funções A (confirmação do sacado) e B (cessão tokenizada + liquidaç�
 
 ## Comandos do backend (dentro de `backend/`)
 - `npm install`, `npm run dev` (http://localhost:4000/api/v1), `npm test`, `npm run typecheck`
+- `npm run dev:product`: backend em modo produto local (PGlite em memória, cadeia simulada, convites de teste no log).
 - `npm run wallet:new` grava a secret só em `backend/.env`; `npm run wallet:airdrop` pede SOL de teste.
 - `.env` (fora do git): `SOLANA_RPC_URL` (Helius, com api-key), `SOLANA_FEE_PAYER_SECRET`, `FRONTEND_ORIGIN`.
 
@@ -117,6 +118,7 @@ Novas funções A (confirmação do sacado) e B (cessão tokenizada + liquidaç�
 - `npm install`, `npm run dev` (http://localhost:3000), `npm run build`, `npm run lint`
 - `npm run test:e2e` (na primeira vez: `npx playwright install chromium`)
 - Modo mock: `frontend/.env.development.local` com `NEXT_PUBLIC_API_MODE=mock`.
+- Produto (login, §16): `NEXT_PUBLIC_APP_ENV=staging` + `NEXT_PUBLIC_API_MODE=http`, contra `npm run dev:product`.
 
 ## Código do frontend
 - `src/lib/types.ts`: tipos do contrato. `src/lib/i18n/`: textos PT e EN (mesma estrutura; use `useI18n()`).

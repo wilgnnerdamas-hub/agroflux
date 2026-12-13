@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { formatBps, formatDate, formatMoney } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useRole } from "@/lib/role";
+import { PRODUCT } from "@/lib/env";
 import { useAsync } from "@/lib/useAsync";
 import { useEffect } from "react";
 import { Card, EmptyState, ErrorState, LoadingBlock, PageHeader } from "@/components/ui";
@@ -34,7 +35,7 @@ export default function MarketplacePage() {
         {!data && state.status === "loading" && <Card><LoadingBlock lines={4} /></Card>}
         {!data && state.status === "error" && <ErrorState message={state.error.message} onRetry={() => reload()} />}
         {data && data.items.length === 0 && (
-          <EmptyState icon={<Inbox className="h-10 w-10" aria-hidden />} title={f.empty}>{f.emptyHint}</EmptyState>
+          <EmptyState icon={<Inbox className="h-10 w-10" aria-hidden />} title={f.empty}>{PRODUCT ? f.emptyHintProduct : f.emptyHint}</EmptyState>
         )}
 
         {data && data.items.length > 0 && (

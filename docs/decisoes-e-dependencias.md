@@ -207,5 +207,25 @@ Plano em `docs/pendencias-producao.md`. Decisões da gestão em 08/12:
   proposta, aceite de proposta e mudança de configurações (antes e depois).
 - Primeiro admin: `npm run admin:invite -- email` no servidor imprime o link do convite.
 - Testes: `tests/product.test.ts` (11 casos de ponta a ponta com PGlite).
-- **Falta:** telas de login, convite e 2FA no frontend (o produto ainda não tem interface); recuperação de senha por
-  e-mail; desativar usuário pela interface.
+- **Falta:** recuperação de senha por e-mail; desativar usuário pela interface. (Telas do frontend: F25.)
+
+### F25 — Telas de acesso do produto (12/12, contrato v1.4 §16)
+- Protótipo aprovado pela gestão em 12/12 (canvas "AgroFlux — telas de acesso", versão 2): painel escuro da marca com
+  "Invista com facilidade e segurança em recebíveis do agro com registro verificável" e uma miniatura **ilustrativa** do
+  passaporte (rotulada "Exemplo ilustrativo"), formulário à direita; no celular, o painel vai para cima.
+- `NEXT_PUBLIC_APP_ENV` (`demo` padrão; `staging`/`production` = produto). Na demo nada muda (e2e 16/16): landing,
+  "entrar como" e faixa da demo continuam; as telas novas só agem no produto.
+- Token da sessão no `sessionStorage` (vale só na aba, some ao fechar; nunca na URL) e enviado como `Bearer` (G7).
+  401 `UNAUTHENTICATED` limpa o token e leva a `/entrar?next=…` com o aviso "Sua sessão terminou".
+- Telas: `/entrar` (com o passo do código em 6 caixas, envio automático e colar), `/convite/[token]` (medidor de força da
+  senha, estado de convite inválido), `/conta/2fa` (QR gerado no navegador a partir do `otpauthUrl`, chave para digitar,
+  tela de conclusão), `/conta` (perfil, troca de senha, equipe e convite por link para admins), `/admin/empresas`
+  (cadastro de empresa e convite do primeiro administrador).
+- `AppShell` no produto: guarda de sessão, 2FA pendente leva a `/conta/2fa`, área de outro tipo de empresa volta à tela
+  inicial da sua, `/` redireciona; cabeçalho com menu da conta (empresa, pessoa, Minha conta, Empresas, Sair), sem "trocar
+  perfil" nem faixa da demo. `useRole()` passa a vir da sessão, então as telas existentes usam a empresa real.
+- Desenvolvimento local sem Docker: `npm run dev:product` no backend (PGlite em memória, cadeia simulada, três empresas de
+  teste com links de convite) e o frontend com `NEXT_PUBLIC_APP_ENV=staging`. Fluxo testado no navegador para as três
+  empresas (convite, 2FA, redirecionamentos, sair, entrar com código, erro e convite inválido, celular e inglês).
+- **Pendente:** revisar no produto os textos que ainda falam de demonstração (avisos de recebível fictício, carteiras demo,
+  transparência, painel); o resumo do convite não traz quem convidou (exigiria mudar o §16.2); e2e do produto no CI.
