@@ -14,7 +14,7 @@ Dependência externa: **ext** (parceiro, jurídico ou regulador); sem marca, dep
 
 | # | Pendência | Hoje | Esforço |
 |---|---|---|---|
-| 1 | **Contas e login** para distribuidora, financiador e admin (e-mail + senha forte ou link mágico, 2FA para admin e financiador) | 🟡 12/12: API pronta (B28: login, 2FA, convites, sessão). Falta: telas no frontend e recuperação de senha por e-mail | M |
+| 1 | **Contas e login** para distribuidora, financiador e admin (e-mail + senha forte ou link mágico, 2FA para admin e financiador) | ✅ 12/12: API (B28) e telas (F25: entrar, 2FA, convite, conta, empresas). Falta só a recuperação de senha por e-mail, que depende do provedor de e-mail | M |
 | 2 | **Autorização por recurso**: cada distribuidora vê só os seus recebíveis; cada financiador, só as suas propostas e a sua carteira | ✅ 12/12 na API (B28): tabela única de permissões, 404 para recurso de outra empresa | M |
 | 3 | **Organizações** (empresa com vários usuários e papéis internos) | ✅ 12/12 na API (B28): empresas no banco, convites, admin da empresa. A demo mantém as listas fixas | M |
 | 4 | **`/admin` protegido** (leitura e, principalmente, `PUT /admin/settings`) | ✅ 12/12 (B28): só admin da plataforma, com 2FA e auditoria. Na demo, segue aberto | P |
