@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import type { AnchorRetry } from "./chain/anchor.js";
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
 import helmet from "@fastify/helmet";
@@ -46,9 +47,11 @@ export interface AppDeps {
   dbSchema?: string;
   // Relógio das contas (testes do 2FA).
   authNow?: () => number;
+  // Repetição automática das ancoragens on-chain (pendência 12). Os testes usam esperas curtas.
+  anchorRetry?: AnchorRetry;
 }
 
-export async function buildApp({ config, chain, store: given, confirmTimeoutMs, assignmentGateway, cdiProvider, today, aiCaller, onFatal, db: givenDb, dbSchema = "public", authNow }: AppDeps) {
+export async function buildApp({ config, chain, store: given, confirmTimeoutMs, assignmentGateway, cdiProvider, today, aiCaller, onFatal, db: givenDb, dbSchema = "public", authNow, anchorRetry }: AppDeps) {
   // Postgres com DATABASE_URL; sem ela, arquivo JSON em DATA_DIR (só a demo).
   const db = givenDb ?? (config.databaseUrl ? createPgDb(config.databaseUrl) : null);
   const store = given ?? (db ? await Store.openPostgres(db, { schema: dbSchema, onFatal }) : new Store(config.dataDir));
@@ -109,9 +112,9 @@ export async function buildApp({ config, chain, store: given, confirmTimeoutMs, 
     reply.status(404).send({ error: { code: "NOT_FOUND", message: "Rota não encontrada.", details: {} } });
   });
 
-  const registrar = new Registrar(store, chain, confirmTimeoutMs, (msg, err) => app.log.error({ err }, msg));
+  const registrar = new Registrar(store, chain, confirmTimeoutMs, (msg, err) => app.log.error({ err }, msg), anchorRetry);
   registrar.resumePending();
-  const confirmations = new ConfirmationService(store, chain, confirmTimeoutMs, (msg, err) => app.log.error({ err }, msg));
+  const confirmations = new ConfirmationService(store, chain, confirmTimeoutMs, (msg, err) => app.log.error({ err }, msg), anchorRetry);
   confirmations.resumePending();
   const bcb = cdiProvider ?? createCdiProvider();
   const cdi: CdiProvider = config.cdiFromBcb || cdiProvider ? bcb : (opts) => bcb({ ...opts, source: "manual" });
@@ -119,7 +122,7 @@ export async function buildApp({ config, chain, store: given, confirmTimeoutMs, 
   const climate = config.climateFromOpenMeteo ? new ClimateService() : null;
   if (climate) void climate.warm(store.all().map((r) => r.debtor.state));
   const pricing = new PricingService(store, cdi, today, climate);
-  const listings = new ListingService(store, chain, pricing, confirmTimeoutMs, (msg, err) => app.log.error({ err }, msg), !product);
+  const listings = new ListingService(store, chain, pricing, confirmTimeoutMs, (msg, err) => app.log.error({ err }, msg), !product, anchorRetry);
   listings.resumePending();
 
   // Função B só liga com ASSIGNMENT_ENABLED=true e a configuração completa (§5.14).

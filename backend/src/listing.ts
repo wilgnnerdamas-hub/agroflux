@@ -1,6 +1,6 @@
 // Publicação para financiadores com termo de coobrigação SIMULADO (§3.12, §5.15–5.17 e §6.6 do contrato v1.2).
 // registered (+ aceite do sacado on-chain) ──publish──▶ published. O hash do termo vai para a Devnet por memo.
-import { anchorMemo, resumeAnchor } from "./chain/anchor.js";
+import { anchor, DEFAULT_ANCHOR_RETRY, type AnchorRetry } from "./chain/anchor.js";
 import { buildTermsMemo, explorerTxUrl, termsHash } from "./chain/payload.js";
 import { CHAIN_ERROR_MESSAGES, ChainFailure, ChainUnavailableError, type ChainGateway, type Confirmed } from "./chain/solana.js";
 import { ApiError, chainUnavailable, invalidState } from "./errors.js";
@@ -38,6 +38,7 @@ export class ListingService {
     private readonly log: (msg: string, err?: unknown) => void = () => {},
     // v1.4 (G8): no produto não há financiadores simulados propondo sozinhos.
     private readonly automaticOffers = true,
+    private readonly retry: AnchorRetry = DEFAULT_ANCHOR_RETRY,
   ) {}
 
   // §5.16
@@ -98,7 +99,7 @@ export class ListingService {
     if (this.automaticOffers) await generateAutomaticOffers(store, this.pricing, r);
     store.put(r);
     if (key) store.putIdempotency(key, id);
-    this.track(id, this.run(id));
+    this.track(id, this.run(id, false));
     return r;
   }
 
@@ -122,13 +123,13 @@ export class ListingService {
     r.updatedAt = now();
     store.put(r);
     if (key) store.putIdempotency(key, id);
-    this.track(id, this.run(id));
+    this.track(id, this.run(id, false));
     return r;
   }
 
   resumePending() {
     for (const r of this.store.all()) {
-      if (r.listing.chain?.status === "pending") this.track(r.id, this.resume(r.id));
+      if (r.listing.chain?.status === "pending") this.track(r.id, this.run(r.id, true));
     }
   }
 
@@ -141,10 +142,11 @@ export class ListingService {
     this.inflight.set(id, p.finally(() => this.inflight.delete(id)));
   }
 
-  private async run(id: string) {
+  // `resume`: retomada depois de reinício (acompanha a assinatura já gravada antes de reenviar).
+  private async run(id: string, resume: boolean) {
     try {
       const memo = getReceivable(this.store, id).listing.chain!.memo!;
-      this.markConfirmed(id, await anchorMemo(this.store, this.chain, anchorKey(id), memo, this.timeoutMs));
+      this.markConfirmed(id, await anchor(this.store, this.chain, anchorKey(id), memo, this.timeoutMs, { resume, retry: this.retry }));
     } catch (e) {
       if (!(e instanceof ChainFailure)) this.log("Erro inesperado ao registrar o termo de coobrigação", e);
       const f = e instanceof ChainFailure ? e : new ChainFailure("TX_FAILED");
@@ -152,11 +154,6 @@ export class ListingService {
     }
   }
 
-  private async resume(id: string) {
-    const { confirmed, signature } = await resumeAnchor(this.store, this.chain, anchorKey(id), this.timeoutMs);
-    if (confirmed) this.markConfirmed(id, confirmed);
-    else this.markFailed(id, "TIMEOUT", signature);
-  }
 
   private markConfirmed(id: string, c: Confirmed) {
     const r = this.store.get(id);

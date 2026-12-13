@@ -203,13 +203,112 @@ describe("POST /api/v1/receivables/:id/register", () => {
     expect(ok.chain.signature).toBe(stuck);
   });
 
-  it("pendente sem assinatura enviada vira TIMEOUT ao reiniciar", async () => {
+  it("pendente sem assinatura gravada: ao reiniciar, nada foi enviado, então a tarefa envia e conclui", async () => {
     const { app, dataDir } = await makeApp(fakeChain({ sendMemo: () => new Promise<Confirmed>(() => {}) }));
     const { id } = await createOne(app);
     await register(app, id);
-    const { app: app2, registrar: reg2 } = await makeApp(fakeChain(), { dataDir, confirmTimeoutMs: 50 });
+    const chain2 = fakeChain();
+    const sendMemo = vi.spyOn(chain2, "sendMemo");
+    const { app: app2, registrar: reg2 } = await makeApp(chain2, { dataDir, confirmTimeoutMs: 50 });
     await settle(reg2);
-    expect((await get(app2, id)).chain.error?.code).toBe("TIMEOUT");
+    expect((await get(app2, id)).status).toBe("registered");
+    expect(sendMemo).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("tarefas on-chain resistentes (pendência 12)", () => {
+  const retry = { attempts: 3, backoffMs: [0] };
+
+  it("a assinatura é gravada no banco antes de a transação ir para a rede", async () => {
+    const order: string[] = [];
+    const built = await makeApp(
+      fakeChain({
+        sendMemo: async (_m, opts) => {
+          await opts.onSubmitted?.(TEST_SIGNATURE);
+          order.push("envio");
+          return { signature: TEST_SIGNATURE, slot: 1, blockTime: null };
+        },
+      }),
+    );
+    const flush = built.store.flush.bind(built.store);
+    vi.spyOn(built.store, "flush").mockImplementation(async () => {
+      order.push("gravação");
+      await flush();
+    });
+    const { id } = await createOne(built.app);
+    order.length = 0;
+    await register(built.app, id);
+    await settle(built.registrar);
+    expect(order.indexOf("gravação")).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf("gravação")).toBeLessThan(order.indexOf("envio"));
+  });
+
+  it("falha passageira da rede é repetida sozinha até confirmar", async () => {
+    let calls = 0;
+    const { app, registrar } = await makeApp(
+      fakeChain({
+        sendMemo: async (_m, opts) => {
+          if (++calls < 3) throw new ChainFailure("RPC_UNAVAILABLE");
+          await opts.onSubmitted?.(TEST_SIGNATURE);
+          return { signature: TEST_SIGNATURE, slot: 9, blockTime: null };
+        },
+      }),
+      { anchorRetry: retry },
+    );
+    const { id } = await createOne(app);
+    await register(app, id);
+    await settle(registrar);
+    expect((await get(app, id)).status).toBe("registered");
+    expect(calls).toBe(3);
+  });
+
+  it("prazo esgotado: confere a assinatura anterior antes de reenviar e não duplica se ela entrou", async () => {
+    const late = "LateSig11111111111111111111111111111111111111111111111111111111111";
+    let sends = 0;
+    let landed = false;
+    const { app, registrar } = await makeApp(
+      fakeChain({
+        sendMemo: async (_m, opts) => {
+          sends++;
+          await opts.onSubmitted?.(late);
+          landed = true; // entra na rede depois do prazo
+          throw new ChainFailure("TIMEOUT", late);
+        },
+        checkSignature: async (sig) => (landed && sig === late ? { signature: late, slot: 3, blockTime: null } : null),
+      }),
+      { anchorRetry: retry },
+    );
+    const { id } = await createOne(app);
+    await register(app, id);
+    await settle(registrar);
+    const r = await get(app, id);
+    expect(r.status).toBe("registered");
+    expect(r.chain.signature).toBe(late);
+    expect(sends).toBe(1);
+  });
+
+  it("falha que não é passageira (sem saldo) não é repetida", async () => {
+    const sendMemo = vi.fn(async () => {
+      throw new ChainFailure("INSUFFICIENT_FUNDS");
+    });
+    const { app, registrar } = await makeApp(fakeChain({ sendMemo }), { anchorRetry: retry });
+    const { id } = await createOne(app);
+    await register(app, id);
+    await settle(registrar);
+    expect((await get(app, id)).chain.error?.code).toBe("INSUFFICIENT_FUNDS");
+    expect(sendMemo).toHaveBeenCalledTimes(1);
+  });
+
+  it("depois das tentativas, a falha aparece para o usuário", async () => {
+    const sendMemo = vi.fn(async () => {
+      throw new ChainFailure("RPC_UNAVAILABLE");
+    });
+    const { app, registrar } = await makeApp(fakeChain({ sendMemo }), { anchorRetry: retry });
+    const { id } = await createOne(app);
+    await register(app, id);
+    await settle(registrar);
+    expect((await get(app, id)).chain.error?.code).toBe("RPC_UNAVAILABLE");
+    expect(sendMemo).toHaveBeenCalledTimes(3);
   });
 });
 

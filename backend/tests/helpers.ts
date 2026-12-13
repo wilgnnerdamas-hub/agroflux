@@ -6,6 +6,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { buildApp } from "../src/app.js";
 import type { AssignmentGateway } from "../src/chain/assignment.js";
 import type { ChainGateway } from "../src/chain/solana.js";
+import type { AnchorRetry } from "../src/chain/anchor.js";
 import { fixedCdi, type CdiProvider } from "../src/pricing/cdi.js";
 import { loadConfig } from "../src/config.js";
 import { openTestPgStore, pgMode } from "./pg-mode.js";
@@ -39,7 +40,7 @@ export const fakeChain = (over: Partial<ChainGateway> = {}): ChainGateway => {
     // O primeiro envio usa TEST_SIGNATURE; os seguintes, assinaturas de teste distintas.
     sendMemo: async (memo, opts) => {
       const signature = sent++ === 0 ? TEST_SIGNATURE : `TestSig${sent}`.padEnd(TEST_SIGNATURE.length, "1");
-      opts.onSubmitted?.(signature);
+      await opts.onSubmitted?.(signature);
       ledger.set(signature, memo);
       return { signature, slot: 4242, blockTime: "2026-10-09T15:00:00.000Z" };
     },
@@ -86,7 +87,7 @@ export async function createRegistered(built: Awaited<ReturnType<typeof makeApp>
 
 export async function makeApp(
   chain: ChainGateway = fakeChain(),
-  opts: { store?: Store; dataDir?: string; confirmTimeoutMs?: number; env?: Record<string, string>; assignmentGateway?: AssignmentGateway; cdiProvider?: CdiProvider; today?: string; aiCaller?: ClaudeToolCaller } = {},
+  opts: { store?: Store; dataDir?: string; confirmTimeoutMs?: number; env?: Record<string, string>; assignmentGateway?: AssignmentGateway; cdiProvider?: CdiProvider; today?: string; aiCaller?: ClaudeToolCaller; anchorRetry?: AnchorRetry } = {},
 ) {
   const dataDir = opts.dataDir ?? fs.mkdtempSync(path.join(os.tmpdir(), "agroflux-test-"));
   const config = loadConfig({ FRONTEND_ORIGIN: "http://localhost:3000", DATA_DIR: dataDir, CLIMATE_SOURCE: "off", ...opts.env });
@@ -102,6 +103,8 @@ export async function makeApp(
     cdiProvider: opts.cdiProvider ?? fixedCdi(1490),
     today: () => today,
     aiCaller: opts.aiCaller,
+    // Sem repetição automática por padrão: os testes de falha esperam o estado de falha na primeira tentativa.
+    anchorRetry: opts.anchorRetry ?? { attempts: 1, backoffMs: [0] },
   });
   return { ...built, dataDir };
 }

@@ -17,8 +17,9 @@ export interface Confirmed {
 
 export interface SendOptions {
   timeoutMs: number;
-  // Chamado com a assinatura antes do envio, para recuperar o estado se o servidor reiniciar.
-  onSubmitted?: (signature: string) => void;
+  // Chamado com a assinatura antes do envio, para recuperar o estado se o servidor reiniciar. É aguardado:
+  // a transação só vai para a rede depois de a assinatura estar gravada (pendência 12).
+  onSubmitted?: (signature: string) => void | Promise<void>;
 }
 
 export interface ChainGateway {
@@ -142,7 +143,7 @@ export function createSolanaGateway(rpcUrl: string, feePayerSecret: string | nul
       }
 
       const signature = bs58.encode(tx.signature!);
-      onSubmitted?.(signature);
+      await onSubmitted?.(signature);
       try {
         await connection.sendRawTransaction(tx.serialize(), { preflightCommitment: "confirmed", maxRetries: 5 });
       } catch (e) {

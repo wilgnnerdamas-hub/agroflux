@@ -35,7 +35,7 @@ Dependência externa: **ext** (parceiro, jurídico ou regulador); sem marca, dep
 |---|---|---|---|
 | 10 | **Banco de dados de verdade** (Postgres), com migrações, transações e backup diário testado | 🟡 12/12: Postgres com migrações e gravação transacional (B27). Falta: banco no Railway, backup diário e teste de restauração | M |
 | 11 | **Armazenamento de documentos** criptografado, com controle de acesso e retenção | 🟡 12/12: documentos no Postgres (`bytea`, entram no backup). Falta: criptografia, retenção e controle de acesso | P |
-| 12 | **Fila de tarefas** para as transações on-chain (repetição, retomada, sem perder trabalho em deploy) | Tarefas em memória no processo | M |
+| 12 | **Fila de tarefas** para as transações on-chain (repetição, retomada, sem perder trabalho em deploy) | ✅ 13/12 (B29): assinatura gravada antes do envio, retomada depois de reinício sem reenvio duplicado, repetição automática de falha passageira. Falta: o mesmo na cessão (com a pendência 7) | M |
 | 13 | **Ambientes separados**: desenvolvimento, homologação (Devnet) e produção (mainnet) | Só produção-demo na Devnet | P |
 | 14 | **Observabilidade**: logs estruturados, métricas, alertas (falha de RPC, saldo da carteira, erros de liquidação) e trilha de auditoria de ações de usuário | Logs básicos | M |
 | 15 | **Endurecimento da API**: limite de requisições, cabeçalhos de segurança, revisão de CORS e de limites de upload, varredura de dependências | ✅ 08/12: cabeçalhos, limite por IP e auditoria na CI (B26). Falta: migrar `@solana/web3.js` v1 → `@solana/kit` (alertas altos sem correção) | P |

@@ -241,3 +241,13 @@ Plano em `docs/pendencias-producao.md`. Decisões da gestão em 08/12:
 - Cabeçalho: lockup verde com 32 px (mínimo da folha completa); no celular, só a folha. Telas de acesso: lockup menta
   com nome branco sobre o painel escuro. Favicon (`favicon.ico` + `icon.svg`), `apple-icon.png` (180) e `manifest.ts`
   com os ícones de 192 e 512. Vale na demo e no produto (e2e 16/16).
+
+### B29 — Tarefas on-chain resistentes a reinício e falha passageira (13/12, pendência 12)
+- Registro, confirmação do sacado e publicação usam a mesma rotina (`src/chain/anchor.ts`). A assinatura da transação
+  é gravada no banco **antes** do envio (o gateway aguarda `onSubmitted`). Depois de uma queda: com assinatura gravada,
+  ela é acompanhada até o prazo e só então reenviada; sem assinatura, nada saiu, e a tarefa envia normalmente (antes
+  virava TIMEOUT e o usuário precisava repetir).
+- Falha passageira (`RPC_UNAVAILABLE`, `TIMEOUT`) é repetida sozinha: 3 tentativas, esperas de 15 s e 30 s. Antes de
+  reenviar, confere se a assinatura anterior entrou (sem memo duplicado). Sem saldo ou transação rejeitada não repete.
+- Sem tabela de fila separada: o estado `pending` do recebível no Postgres já é a fila, e a retomada ao subir já existia.
+  A cessão (função B) segue como está, desligada no produto até a pendência 7.

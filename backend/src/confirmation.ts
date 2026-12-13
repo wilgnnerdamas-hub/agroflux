@@ -1,7 +1,7 @@
 // Confirmação do sacado, SIMULADA (§3.9, §4.5, §5.10–5.13 e §6.3 do contrato v1.1).
 // Não há verificação de identidade: quem tem o link responde pelo sacado.
 import { createHash, randomBytes } from "node:crypto";
-import { anchorMemo, resumeAnchor } from "./chain/anchor.js";
+import { anchor, DEFAULT_ANCHOR_RETRY, type AnchorRetry } from "./chain/anchor.js";
 import { buildConfirmationMemo, confirmationHash, explorerTxUrl } from "./chain/payload.js";
 import { CHAIN_ERROR_MESSAGES, ChainFailure, ChainUnavailableError, type ChainGateway, type Confirmed } from "./chain/solana.js";
 import { ApiError, chainUnavailable, invalidState, notFound } from "./errors.js";
@@ -43,6 +43,7 @@ export class ConfirmationService {
     private readonly chain: ChainGateway,
     private readonly timeoutMs = CONFIRM_TIMEOUT_MS,
     private readonly log: (msg: string, err?: unknown) => void = () => {},
+    private readonly retry: AnchorRetry = DEFAULT_ANCHOR_RETRY,
   ) {}
 
   // §5.10: gera um link novo e invalida o anterior.
@@ -101,7 +102,7 @@ export class ConfirmationService {
     };
     r.updatedAt = respondedAt;
     this.store.put(r);
-    this.track(r.id, this.run(r.id));
+    this.track(r.id, this.run(r.id, false));
     return summary(r, t);
   }
 
@@ -140,14 +141,14 @@ export class ConfirmationService {
     r.updatedAt = now();
     store.put(r);
     if (key) store.putIdempotency(key, id);
-    this.track(id, this.run(id));
+    this.track(id, this.run(id, false));
     return r;
   }
 
   // Ao subir o servidor: ancoragens que ficaram pendentes voltam a ser acompanhadas.
   resumePending() {
     for (const r of this.store.all()) {
-      if (r.debtorConfirmation.chain?.status === "pending") this.track(r.id, this.resume(r.id));
+      if (r.debtorConfirmation.chain?.status === "pending") this.track(r.id, this.run(r.id, true));
     }
   }
 
@@ -161,10 +162,11 @@ export class ConfirmationService {
     else await Promise.all([...this.inflight.values()]);
   }
 
-  private async run(id: string) {
+  // `resume`: retomada depois de reinício (acompanha a assinatura já gravada antes de reenviar).
+  private async run(id: string, resume: boolean) {
     try {
       const memo = getReceivable(this.store, id).debtorConfirmation.chain!.memo!;
-      this.markConfirmed(id, await anchorMemo(this.store, this.chain, anchorKey(id), memo, this.timeoutMs));
+      this.markConfirmed(id, await anchor(this.store, this.chain, anchorKey(id), memo, this.timeoutMs, { resume, retry: this.retry }));
     } catch (e) {
       if (!(e instanceof ChainFailure)) this.log("Erro inesperado ao registrar a confirmação do sacado", e);
       const f = e instanceof ChainFailure ? e : new ChainFailure("TX_FAILED");
@@ -172,11 +174,6 @@ export class ConfirmationService {
     }
   }
 
-  private async resume(id: string) {
-    const { confirmed, signature } = await resumeAnchor(this.store, this.chain, anchorKey(id), this.timeoutMs);
-    if (confirmed) this.markConfirmed(id, confirmed);
-    else this.markFailed(id, "TIMEOUT", signature);
-  }
 
   // Os dois métodos abaixo ignoram recebíveis apagados (ex.: /demo/reset no meio da ancoragem).
   private markConfirmed(id: string, c: Confirmed) {

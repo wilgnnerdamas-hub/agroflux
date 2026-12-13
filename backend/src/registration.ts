@@ -1,6 +1,6 @@
 // Registro do recebível na Solana Devnet (§5.5 e §6 do contrato).
 // created | registration_failed ──register──▶ registration_pending ──▶ registered | registration_failed
-import { anchorMemo, resumeAnchor } from "./chain/anchor.js";
+import { anchor, DEFAULT_ANCHOR_RETRY, type AnchorRetry } from "./chain/anchor.js";
 import { buildMemo, explorerTxUrl, MEMO_PROGRAM_ID, payloadHash } from "./chain/payload.js";
 import { CHAIN_ERROR_MESSAGES, ChainFailure, ChainUnavailableError, type ChainGateway, type Confirmed } from "./chain/solana.js";
 import { chainUnavailable, invalidState } from "./errors.js";
@@ -30,6 +30,7 @@ export class Registrar {
     private readonly chain: ChainGateway,
     private readonly timeoutMs = CONFIRM_TIMEOUT_MS,
     private readonly log: (msg: string, err?: unknown) => void = () => {},
+    private readonly retry: AnchorRetry = DEFAULT_ANCHOR_RETRY,
   ) {}
 
   async register(id: string, idempotencyKey?: string): Promise<Receivable> {
@@ -72,14 +73,14 @@ export class Registrar {
     store.put(r);
     if (idempotencyKey) store.putIdempotency(idempotencyKey, id);
 
-    this.track(id, this.run(id));
+    this.track(id, this.run(id, false));
     return r;
   }
 
   // Ao subir o servidor: recebíveis que ficaram pendentes voltam a ser acompanhados.
   resumePending() {
     for (const r of this.store.all()) {
-      if (r.status === "registration_pending") this.track(r.id, this.resume(r.id));
+      if (r.status === "registration_pending") this.track(r.id, this.run(r.id, true));
     }
   }
 
@@ -88,11 +89,12 @@ export class Registrar {
     this.inflight.set(id, tracked);
   }
 
-  private async run(id: string) {
+  // `resume`: retomada depois de reinício (acompanha a assinatura já gravada antes de reenviar).
+  private async run(id: string, resume: boolean) {
     const { store, chain } = this;
     try {
       const memo = getReceivable(store, id).chain.memo!;
-      this.markConfirmed(id, await anchorMemo(store, chain, id, memo, this.timeoutMs));
+      this.markConfirmed(id, await anchor(store, chain, id, memo, this.timeoutMs, { resume, retry: this.retry }));
     } catch (e) {
       if (!(e instanceof ChainFailure)) this.log("Erro inesperado no registro on-chain", e);
       const f = e instanceof ChainFailure ? e : new ChainFailure("TX_FAILED");
@@ -106,11 +108,6 @@ export class Registrar {
     else await Promise.all([...this.inflight.values()]);
   }
 
-  private async resume(id: string) {
-    const { confirmed, signature } = await resumeAnchor(this.store, this.chain, id, this.timeoutMs);
-    if (confirmed) this.markConfirmed(id, confirmed);
-    else this.markFailed(id, "TIMEOUT", signature);
-  }
 
   // Os dois métodos abaixo ignoram recebíveis que sumiram (por exemplo, apagados por /demo/reset no meio da tentativa).
   private markConfirmed(id: string, c: Confirmed) {
