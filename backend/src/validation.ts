@@ -1,5 +1,6 @@
 import { isDistributorId } from "./distributors.js";
 // Regras do §8 do contrato. As chaves de fieldErrors usam o caminho com ponto, como o frontend.
+import { accessKeyError, normalizeAccessKey, normalizeInstallment } from "./invoice.js";
 import type { CreateReceivableInput, DocumentKind, ProductCategory } from "./types.js";
 
 export const UFS = [
@@ -34,6 +35,8 @@ export const todayUTC = () => new Date().toISOString().slice(0, 10);
 export function validateReceivableInput(
   raw: unknown,
   today = todayUTC(),
+  // v1.5 (§17.1): fora da demo, a chave da NF-e + parcela é obrigatória.
+  { requireInvoice = false }: { requireInvoice?: boolean } = {},
 ): { ok: true; value: CreateReceivableInput } | { ok: false; fieldErrors: FieldErrors } {
   const e: FieldErrors = {};
   const input = isObj(raw) ? raw : {};
@@ -81,6 +84,19 @@ export function validateReceivableInput(
   const distributorId = input.distributorId === undefined ? "dst_a" : input.distributorId;
   if (!isDistributorId(distributorId)) e.distributorId = "Selecione uma distribuidora demo válida.";
 
+  // v1.5: chave de acesso da NF-e + parcela.
+  const inv = isObj(input.invoice) ? input.invoice : {};
+  const rawKey = typeof inv.accessKey === "string" ? normalizeAccessKey(inv.accessKey) : "";
+  const hasInstallment = inv.installment !== undefined && inv.installment !== null && inv.installment !== "";
+  let invoice: CreateReceivableInput["invoice"];
+  if (rawKey || hasInstallment || requireInvoice) {
+    const keyError = rawKey ? accessKeyError(rawKey) : "Informe a chave de acesso da NF-e (44 dígitos).";
+    if (keyError) e["invoice.accessKey"] = keyError;
+    const installment = normalizeInstallment(inv.installment);
+    if (!installment) e["invoice.installment"] = "Informe a parcela (1 a 999).";
+    if (!keyError && installment) invoice = { accessKey: rawKey, installment };
+  }
+
   if (Object.keys(e).length) return { ok: false, fieldErrors: e };
   return {
     ok: true,
@@ -93,6 +109,7 @@ export function validateReceivableInput(
       dueDate,
       documentKind,
       distributorId: distributorId as CreateReceivableInput["distributorId"],
+      ...(invoice ? { invoice } : {}),
     },
   };
 }

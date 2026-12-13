@@ -154,6 +154,7 @@ Plano em `docs/pendencias-producao.md`. Decisões da gestão em 08/12:
 - **G8 · Contrato v1.4 (12/12).** Contas, sessão, 2FA, empresas e permissões fora da demo (§16). No produto: cessão
   tokenizada desligada até a carteira sem custódia (pendência 7); sem financiadores simulados (regras próprias dos fundos
   na pendência 30); convites por link enviado manualmente até haver provedor de e-mail.
+- **G9 · Contrato v1.5 (13/12).** O título é a parcela da nota: chave de acesso da NF-e + parcela, única; memo v2 com o hash do identificador; o mesmo hash vira a semente da trava on-chain (o programa não muda). Obrigatório fora da demo, opcional na demo (§17).
 
 ### B26 — Ambientes e endurecimento da API (08/12, pendências 5, 15 e 16)
 - `APP_ENV` (`demo` por padrão, `staging`, `production`). Fora da demo, o backend **recusa subir** com `DEMO_RESET_ENABLED=true`,
@@ -260,3 +261,14 @@ Plano em `docs/pendencias-producao.md`. Decisões da gestão em 08/12:
   e a espera da sessão o pedem. Só aparece depois de 0,3 s (telas rápidas não piscam) e some com esmaecimento de 0,3 s.
   Não bloqueia cliques. Com animações desligadas no sistema, a folha fica inteira e pulsa de leve.
 - Botões com "carregando" seguem como estão. e2e 20/20 (novo `tests/loader.spec.ts`).
+
+### B30 / F29 — Chave da NF-e + parcela (13/12, contrato v1.5 §17, pendência 19)
+- Backend: `src/invoice.ts` (chave com 44 dígitos, modelo 55 e DV módulo 11; parcela 1–999 guardada como `"001"`;
+  `identifierHash = sha256("<chave>:<parcela>")`; `lockHash`). `DUPLICATE_INSTALLMENT` (409) com nota; sem nota segue
+  `DUPLICATE_DOCUMENT`. Migração 3: coluna `identifier_hash` com índice único parcial. Memo v2 (`iid`) e payload com
+  `identifierHash`; checagem `invoice_identifier_matches` na verificação. Cessão e prova de recusa travam pelo `lockHash`.
+  API 1.5.0. 141 testes.
+- Frontend: campos "Chave de acesso da NF-e" (em blocos de 4, como no DANFE) e "Parcela" no cadastro, obrigatórios no
+  produto e opcionais na demo; o passaporte mostra a chave e a parcela. e2e 22/22.
+- A chave de acesso fica só fora da cadeia. Ela traz o CNPJ do emitente (a distribuidora), não dados do produtor.
+- Próximos: item 20 (verificador público por chave + parcela) e item 17 (ler a chave direto do XML).

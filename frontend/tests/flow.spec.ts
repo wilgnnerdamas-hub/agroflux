@@ -215,6 +215,52 @@ test("registradora simulada recusa documento repetido", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Abrir AGF-0001" })).toBeVisible();
 });
 
+// v1.5 (§17): chave da NF-e + parcela. Chave fictícia com DV válido.
+const KEY = (() => {
+  const first43 = "3526101234567800019055001000001234100012345";
+  let sum = 0;
+  let w = 2;
+  for (let i = 42; i >= 0; i--) {
+    sum += Number(first43[i]) * w;
+    w = w === 9 ? 2 : w + 1;
+  }
+  const r = sum % 11;
+  return first43 + (r < 2 ? 0 : 11 - r);
+})();
+
+test("chave da NF-e + parcela: aparece no passaporte e a mesma parcela não entra duas vezes", async ({ page }) => {
+  await page.goto("/recebiveis/novo");
+  await fillForm(page);
+  await page.getByTestId("access-key").fill(KEY.slice(0, 43) + ((Number(KEY[43]) + 1) % 10));
+  await page.getByTestId("installment").fill("1");
+  // Com a chave inválida, o botão mostra o que falta; o envio aponta o erro no campo.
+  await page.locator('form button[type="submit"]').click();
+  await expect(page.getByText("Chave de acesso inválida: confira os dígitos.")).toBeVisible();
+
+  await page.getByTestId("access-key").fill(KEY);
+  await page.getByRole("button", { name: "Cadastrar recebível" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("AGF-0001");
+  await expect(page.getByTestId("invoice-key")).toContainText(KEY.slice(0, 4) + " " + KEY.slice(4, 8));
+  await expect(page.getByText("parcela 001")).toBeVisible();
+
+  // Mesmo arquivo, parcela 2 da mesma nota: entra.
+  await page.goto("/recebiveis/novo");
+  await fillForm(page);
+  await page.getByTestId("access-key").fill(KEY);
+  await page.getByTestId("installment").fill("2");
+  await page.getByRole("button", { name: "Cadastrar recebível" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("AGF-0002");
+
+  // Parcela 1 de novo: recusada.
+  await page.goto("/recebiveis/novo");
+  await fillForm(page);
+  await page.getByTestId("access-key").fill(KEY);
+  await page.getByTestId("installment").fill("1");
+  await page.getByRole("button", { name: "Cadastrar recebível" }).click();
+  await expect(page.getByText("Parcela já registrada")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Abrir AGF-0001" })).toBeVisible();
+});
+
 test("recusa do sacado permite gerar novo link; link antigo deixa de valer", async ({ page, request }) => {
   const fd = { data: JSON.stringify({ debtor: { alias: "Produtor Demo 05", state: "GO" }, product: { category: "seed", description: "Semente de milho (demo)" }, cropSeason: "2026/27", amountCents: 3_000_000, issueDate: "2026-10-01", dueDate: "2027-01-15", documentKind: "test_invoice" }), document: { name: "nf.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 teste") } };
   const created = await (await request.post(`${API}/receivables`, { multipart: fd })).json();

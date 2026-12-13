@@ -17,6 +17,7 @@ import type {
   ReceivableSummary,
 } from "./types.js";
 import { daysBetween } from "./validation.js";
+import { makeInvoice } from "./invoice.js";
 import { distributorName } from "./distributors.js";
 import type { PricingService } from "./pricing/service.js";
 
@@ -131,8 +132,23 @@ export function createReceivable(
     );
   }
 
-  // v1.2: a registradora simulada recusa um documento que já tem registro (unicidade por documento).
-  const duplicate = store.all().find((r) => r.documents.some((d) => d.sha256 === sha256));
+  // v1.5 (§17.3): com nota, o título é a parcela (chave de acesso + parcela), não o arquivo.
+  const invoice = input.invoice ? makeInvoice(input.invoice.accessKey, input.invoice.installment) : null;
+  if (invoice) {
+    const same = store.all().find((r) => r.invoice?.identifierHash === invoice.identifierHash);
+    if (same) {
+      throw new ApiError(
+        409,
+        "DUPLICATE_INSTALLMENT",
+        `A parcela ${invoice.installment} desta nota já está registrada como ${same.reference}${same.registry.registryId ? ` (${same.registry.registryId})` : ""}. Um mesmo título não pode ser registrado nem cedido duas vezes.`,
+        undefined,
+        { reference: same.reference, registryId: same.registry.registryId },
+      );
+    }
+  }
+
+  // v1.2: sem nota, a registradora simulada recusa um documento que já tem registro (unicidade por documento).
+  const duplicate = invoice ? undefined : store.all().find((r) => r.documents.some((d) => d.sha256 === sha256));
   if (duplicate) {
     throw new ApiError(
       409,
@@ -191,9 +207,11 @@ export function createReceivable(
       registryId,
       registeredAt: createdAt,
       documentSha256: sha256,
+      ...(invoice ? { identifierHash: invoice.identifierHash } : {}),
       creditor: { kind: "distributor", name: distributor.name, wallet: null },
     },
     listing: emptyListing(),
+    invoice,
     createdAt,
     updatedAt: createdAt,
   };

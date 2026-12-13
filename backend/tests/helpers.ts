@@ -7,6 +7,7 @@ import { buildApp } from "../src/app.js";
 import type { AssignmentGateway } from "../src/chain/assignment.js";
 import type { ChainGateway } from "../src/chain/solana.js";
 import type { AnchorRetry } from "../src/chain/anchor.js";
+import { accessKeyCheckDigit } from "../src/invoice.js";
 import { fixedCdi, type CdiProvider } from "../src/pricing/cdi.js";
 import { loadConfig } from "../src/config.js";
 import { openTestPgStore, pgMode } from "./pg-mode.js";
@@ -26,6 +27,13 @@ export const validInput = () => ({
   dueDate: "2027-03-15",
   documentKind: "test_invoice",
 });
+
+// v1.5: chave de acesso de NF-e fictícia, mas válida (modelo 55 e DV). `n` vira o número da nota.
+let keySeq = 0;
+export function testAccessKey(n = ++keySeq): string {
+  const first43 = `3526101234567800019055001${String(n).padStart(9, "0").slice(-9)}1${String(n * 7919).padStart(8, "0").slice(-8)}`.slice(0, 43);
+  return first43 + accessKeyCheckDigit(first43);
+}
 
 // Assinatura de teste: não existe na Solana.
 export const TEST_SIGNATURE = "TestSig1111111111111111111111111111111111111111111111111111111111";

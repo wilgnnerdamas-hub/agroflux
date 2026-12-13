@@ -1,5 +1,6 @@
 // Cessão tokenizada + liquidação atômica, SIMULADAS na Devnet (§3.10, §4.6, §4.7, §5.14, §5.22, §6.4–6.5 e §15.3 do contrato v1.3).
 // Token e moeda sem valor; carteiras de demonstração controladas pelo backend. Não é cessão jurídica.
+import { lockHash } from "./invoice.js";
 import { AssignmentFailure, ASSIGNMENT_ERROR_MESSAGES, type AssignmentGateway } from "./chain/assignment.js";
 import { explorerTxUrl } from "./chain/payload.js";
 import { ChainUnavailableError, type Confirmed } from "./chain/solana.js";
@@ -53,7 +54,7 @@ export class AssignmentService {
     const funderId: FunderId = isFunderId(offer.funder.id) ? offer.funder.id : "fnd_a";
     const at = now();
     const { parties } = this.gateway;
-    const documentLock = this.gateway.documentLockAddress(r.documents[0].sha256);
+    const documentLock = this.gateway.documentLockAddress(lockHash(r));
     // v1.3: o financiador aporta `funderCashOutCents`; a taxa AgroFlux e a tarifa de registro vão para a tesouraria.
     // Propostas antigas (sem esses campos) liquidam o líquido inteiro, sem taxa.
     const settlementAmount = offer.funderCashOutCents ?? offer.netAmountCents;
@@ -246,7 +247,7 @@ export class AssignmentService {
             fee: a.platformFeeAmount ?? 0,
             distributorId: r.distributor.id,
             funderId: a.funderId ?? "fnd_a",
-            documentSha256: r.documents[0].sha256,
+            documentSha256: lockHash(r),
           },
           { timeoutMs: this.timeoutMs, onSubmitted: (sig) => this.store.putSubmission(k.settleSig, sig) },
         ));
@@ -270,7 +271,7 @@ export class AssignmentService {
       );
       this.markProof(id, { tokenMint: minted.mint });
       const attempt = await this.gateway.attemptDoubleSettle(
-        { assetMint: minted.mint, amount: DOUBLE_SPEND_AMOUNT, fee: 0, distributorId: r.distributor.id, funderId: proof.funderId, documentSha256: r.documents[0].sha256 },
+        { assetMint: minted.mint, amount: DOUBLE_SPEND_AMOUNT, fee: 0, distributorId: r.distributor.id, funderId: proof.funderId, documentSha256: lockHash(r) },
         { timeoutMs: this.timeoutMs, onSubmitted: (sig) => this.markProof(id, { signature: sig, explorerUrl: explorerTxUrl(sig) }) },
       );
       const explorerUrl = explorerTxUrl(attempt.signature);

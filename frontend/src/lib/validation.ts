@@ -3,6 +3,7 @@ import { daysBetween, todayISO } from "./format";
 import { pt, type Dict } from "./i18n/pt";
 import { UFS } from "./labels";
 import type { CreateReceivableInput } from "./types";
+import { accessKeyProblem, validInstallment } from "./invoice";
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const ACCEPTED_MIME = ["application/pdf", "image/png", "image/jpeg"] as const;
@@ -10,7 +11,12 @@ export const ACCEPTED_MIME = ["application/pdf", "image/png", "image/jpeg"] as c
 export type FieldErrors = Partial<Record<string, string>>;
 type Messages = Dict["form"]["v"];
 
-export function validateReceivable(input: Partial<CreateReceivableInput>, v: Messages = pt.form.v): FieldErrors {
+export function validateReceivable(
+  input: Partial<CreateReceivableInput>,
+  v: Messages = pt.form.v,
+  // v1.5 (§17.1): fora da demo a chave da NF-e + parcela é obrigatória; na demo, só é validada se preenchida.
+  { requireInvoice = false }: { requireInvoice?: boolean } = {},
+): FieldErrors {
   const e: FieldErrors = {};
   const alias = input.debtor?.alias?.trim() ?? "";
   if (alias.length < 2 || alias.length > 60 || /\d{11,}/.test(alias.replace(/[.\-/\s]/g, ""))) e["debtor.alias"] = v.alias;
@@ -30,6 +36,13 @@ export function validateReceivable(input: Partial<CreateReceivableInput>, v: Mes
     if (d < 15 || d > 720) e.dueDate = v.dueRange;
   }
   if (!input.documentKind) e.documentKind = v.kind;
+  const key = input.invoice?.accessKey ?? "";
+  const inst = input.invoice?.installment ?? "";
+  if (key || inst || requireInvoice) {
+    const problem = key ? accessKeyProblem(key) : "length";
+    if (problem) e["invoice.accessKey"] = problem === "model" ? v.keyModel : problem === "digit" ? v.keyDigit : v.keyLength;
+    if (!validInstallment(inst)) e["invoice.installment"] = v.installment;
+  }
   return e;
 }
 

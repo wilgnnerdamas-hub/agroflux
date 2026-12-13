@@ -7,6 +7,7 @@ export const MEMO_PROGRAM_ID = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
 export const explorerTxUrl = (signature: string) => `https://explorer.solana.com/tx/${signature}?cluster=devnet`;
 
 // Chaves em ordem alfabética, sem espaços. A ordem de inserção define a ordem do JSON.stringify.
+// v1.5 (§17.4): com nota, entra `identifierHash` (entre `id` e `issueDate`).
 export function canonicalPayload(r: Receivable): string {
   return JSON.stringify({
     amountCents: r.amountCents,
@@ -15,6 +16,7 @@ export function canonicalPayload(r: Receivable): string {
     documentSha256: r.documents[0].sha256,
     dueDate: r.dueDate,
     id: r.id,
+    ...(r.invoice ? { identifierHash: r.invoice.identifierHash } : {}),
     issueDate: r.issueDate,
     productCategory: r.product.category,
   });
@@ -22,7 +24,11 @@ export function canonicalPayload(r: Receivable): string {
 
 export const payloadHash = (r: Receivable) => createHash("sha256").update(canonicalPayload(r)).digest("hex");
 
+// v1.5 (§17.4): memo v2 (com `iid`) quando há nota; sem nota, v1 como antes.
 export function buildMemo(r: Receivable, ph = payloadHash(r)): string {
+  if (r.invoice) {
+    return JSON.stringify({ app: "agroflux", v: 2, evt: "receivable_registered", rid: r.id, doc: r.documents[0].sha256, iid: r.invoice.identifierHash, ph });
+  }
   return JSON.stringify({ app: "agroflux", v: 1, evt: "receivable_registered", rid: r.id, doc: r.documents[0].sha256, ph });
 }
 

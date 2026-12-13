@@ -12,7 +12,7 @@ import { buildApp } from "../src/app.js";
 import { encrypt, parseEncryptionKey, totpCode, totpStep } from "../src/auth/crypto.js";
 import { loadConfig } from "../src/config.js";
 import { wrapPglite } from "../src/db/db.js";
-import { fakeChain, form, uniquePdf } from "../tests/helpers.js";
+import { fakeChain, form, testAccessKey, uniquePdf } from "../tests/helpers.js";
 import { DEV_PASSWORD, DEV_TOTP_SECRET } from "./dev-accounts.js";
 
 
@@ -82,8 +82,11 @@ const terms = (await call("GET", "/terms")).body.version as string;
 const order: Stage[] = ["draft", "registered", "confirmed", "published", "proposals", "selected"];
 const reached = (s: Stage, goal: Stage) => order.indexOf(s) >= order.indexOf(goal);
 
-for (const it of items) {
+// v1.5: as duas primeiras são parcelas 1 e 2 da mesma nota (mesma chave); as demais, uma nota cada.
+const sharedKey = testAccessKey();
+for (const [i, it] of items.entries()) {
   const data = {
+    invoice: i < 2 ? { accessKey: sharedKey, installment: i + 1 } : { accessKey: testAccessKey(), installment: 1 },
     debtor: { alias: it.alias, state: it.uf },
     product: { category: it.cat, description: it.desc },
     cropSeason: "2026/27",

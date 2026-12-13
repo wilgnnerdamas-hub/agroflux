@@ -7,6 +7,8 @@ import { ArrowLeft, Check, FileText } from "lucide-react";
 import { api, toApiError } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useRole } from "@/lib/role";
+import { PRODUCT } from "@/lib/env";
+import { formatAccessKey, normalizeAccessKey } from "@/lib/invoice";
 import { sha256File } from "@/lib/hash";
 import { daysBetween, formatBytes, formatDate, formatMoney, maskMoneyInput, parseMoneyToCents, todayISO } from "@/lib/format";
 import { UFS } from "@/lib/labels";
@@ -65,14 +67,15 @@ function Section({ n, title, children }: { n: string; title: string; children: R
 
 type HashState = { status: "idle" } | { status: "hashing" } | { status: "done"; value: string } | { status: "error"; message: string };
 
-const ITEMS = 9;
+// v1.5: fora da demo, chave da NF-e e parcela entram na conta (obrigatórias).
+const ITEMS = PRODUCT ? 11 : 9;
 
 export default function NewReceivablePage() {
   const { t, errorMessage } = useI18n();
   const f = t.form;
   const router = useRouter();
   const { distributorId } = useRole();
-  const [duplicate, setDuplicate] = useState<{ reference: string; id: string | null } | null>(null);
+  const [duplicate, setDuplicate] = useState<{ reference: string; id: string | null; installment?: boolean } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState({
     alias: "",
@@ -84,6 +87,8 @@ export default function NewReceivablePage() {
     issueDate: todayISO(),
     dueDate: "",
     documentKind: "test_invoice" as DocumentKind,
+    accessKey: "",
+    installment: "",
   });
   const [file, setFile] = useState<File | null>(null);
   const [hash, setHash] = useState<HashState>({ status: "idle" });
@@ -113,9 +118,14 @@ export default function NewReceivablePage() {
     issueDate: "issueDate",
     dueDate: "dueDate",
     documentKind: "documentKind",
+    accessKey: "invoice.accessKey",
+    installment: "invoice.installment",
   };
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    setForm((f) => ({ ...f, [k]: k === "amount" ? maskMoneyInput(e.target.value) : e.target.value }));
+    const raw = e.target.value;
+    const value =
+      k === "amount" ? maskMoneyInput(raw) : k === "accessKey" ? formatAccessKey(normalizeAccessKey(raw).replace(/\D/g, "").slice(0, 44)) : k === "installment" ? raw.replace(/\D/g, "").slice(0, 3) : raw;
+    setForm((f) => ({ ...f, [k]: value }));
     // Ao editar, some o erro daquele campo (e o do vencimento, que depende da emissão).
     setErrors((errs) => ({ ...errs, [ERROR_KEY[k]]: undefined, ...(k === "issueDate" ? { dueDate: undefined } : {}) }));
   };
@@ -152,11 +162,15 @@ export default function NewReceivablePage() {
       dueDate: form.dueDate,
       documentKind: form.documentKind,
       distributorId,
+      ...(form.accessKey || form.installment
+        ? { invoice: { accessKey: normalizeAccessKey(form.accessKey), installment: form.installment } }
+        : {}),
     };
   }
+  const vOpts = { requireInvoice: PRODUCT };
 
   // Itens que faltam: campos ainda inválidos + documento com hash calculado.
-  const pending = Object.keys(validateReceivable(buildInput(), f.v)).filter((k) => k !== "documentKind").length + (hash.status === "done" ? 0 : 1);
+  const pending = Object.keys(validateReceivable(buildInput(), f.v, vOpts)).filter((k) => k !== "documentKind").length + (hash.status === "done" ? 0 : 1);
   const ready = pending === 0;
 
   async function onSubmit(e: React.FormEvent) {
@@ -164,7 +178,7 @@ export default function NewReceivablePage() {
     setSubmitError(null);
     setDuplicate(null);
     const input = buildInput();
-    const errs = validateReceivable(input, f.v);
+    const errs = validateReceivable(input, f.v, vOpts);
     const fileErr = validateFile(file, f.v);
     if (fileErr) errs.document = fileErr;
     setErrors(errs);
@@ -180,7 +194,7 @@ export default function NewReceivablePage() {
       setTimeout(() => router.push(`/recebiveis/${rec.id}?criado=1`), 600);
     } catch (err) {
       const ae = toApiError(err);
-      if (ae.code === "DUPLICATE_DOCUMENT") {
+      if (ae.code === "DUPLICATE_DOCUMENT" || ae.code === "DUPLICATE_INSTALLMENT") {
         // v1.2: a registradora simulada recusou o documento. Mostra qual recebível já tem esse título.
         const reference = String(ae.details?.reference ?? "");
         let existingId: string | null = null;
@@ -189,7 +203,7 @@ export default function NewReceivablePage() {
         } catch {
           /* sem o link direto, a mensagem já basta */
         }
-        setDuplicate({ reference, id: existingId });
+        setDuplicate({ reference, id: existingId, installment: ae.code === "DUPLICATE_INSTALLMENT" });
       } else {
         if (ae.fieldErrors) setErrors(ae.fieldErrors);
       }
@@ -210,6 +224,9 @@ export default function NewReceivablePage() {
     { k: f.season, v: form.cropSeason.trim() || null },
     { k: f.issue, v: form.issueDate ? formatDate(form.issueDate) : null },
     { k: f.due, v: form.dueDate ? formatDate(form.dueDate) : null },
+    ...(PRODUCT || form.accessKey
+      ? [{ k: f.previewInvoice, v: form.accessKey ? `…${normalizeAccessKey(form.accessKey).slice(-8)}${form.installment ? ` · ${form.installment.padStart(3, "0")}` : ""}` : null }]
+      : []),
   ];
   const status = created ? f.statusCreated : ready ? f.statusReady : f.statusDraft;
 
@@ -352,6 +369,27 @@ export default function NewReceivablePage() {
               </div>
             </div>
 
+            {/* v1.5 (§17): o título é a parcela da nota. Fora da demo, obrigatório. */}
+            <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_140px]">
+              <Field label={f.accessKey} hint={PRODUCT ? f.accessKeyHint : f.accessKeyHintDemo} error={errors["invoice.accessKey"]}>
+                {(p) => (
+                  <input
+                    {...p}
+                    className={cx(inputCls, "tnum font-mono text-[13px]")}
+                    value={form.accessKey}
+                    onChange={set("accessKey")}
+                    placeholder="3526 1012 3456 7800 0190 5500 1000 0012 3410 0012 3456"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    data-testid="access-key"
+                  />
+                )}
+              </Field>
+              <Field label={f.installment} hint={f.installmentHint} error={errors["invoice.installment"]}>
+                {(p) => <input {...p} className={cx(inputCls, "tnum")} value={form.installment} onChange={set("installment")} placeholder="1" inputMode="numeric" data-testid="installment" />}
+              </Field>
+            </div>
+
             <div className="mt-5 rounded-xl border border-divider bg-row px-4 py-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[13px] font-medium"><span className="font-mono text-faint">#</span> {f.hashTitle}</p>
@@ -442,7 +480,7 @@ export default function NewReceivablePage() {
               <Alert
                 className="mt-4"
                 tone="bad"
-                title={duplicate ? f.duplicateTitle : f.submitError}
+                title={duplicate ? (duplicate.installment ? f.duplicateInstallmentTitle : f.duplicateTitle) : f.submitError}
                 action={duplicate?.id && <ButtonLink href={`/recebiveis/${duplicate.id}`} variant="secondary">{f.openExisting(duplicate.reference)}</ButtonLink>}
               >
                 {submitError}

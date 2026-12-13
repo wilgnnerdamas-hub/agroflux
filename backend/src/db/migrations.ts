@@ -148,6 +148,14 @@ export const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       CREATE INDEX audit_log_at_idx ON {s}.audit_log (at);
     `,
   },
+  {
+    version: 3,
+    name: "v1.5: identificador da nota (chave de acesso + parcela) único",
+    sql: `
+      ALTER TABLE {s}.receivables ADD COLUMN identifier_hash text;
+      CREATE UNIQUE INDEX receivables_identifier_uq ON {s}.receivables (identifier_hash) WHERE identifier_hash IS NOT NULL;
+    `,
+  },
 ];
 
 const SCHEMA_RE = /^[a-z_][a-z0-9_]{0,62}$/;

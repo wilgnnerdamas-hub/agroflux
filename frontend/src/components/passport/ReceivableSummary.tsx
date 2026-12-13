@@ -4,6 +4,7 @@ import { FileText } from "lucide-react";
 import { formatBytes, formatDate, formatMoney, shorten } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import type { Receivable } from "@/lib/types";
+import { formatAccessKey } from "@/lib/invoice";
 import { Card, CardTitle, CopyButton, DescList, FieldLabel, InfoTip } from "../ui";
 
 /** Resumo do recebível: o essencial da operação, a registradora e o documento, num só cartão. */
@@ -22,6 +23,17 @@ export function ReceivableSummary({ receivable: r, showDebtor = true }: { receiv
           { label: t.passport.product, value: `${t.status.product[r.product.category]} — ${r.product.description}` },
           { label: t.passport.season, value: `${r.cropSeason} · ${t.passport.issue} ${formatDate(r.issueDate)}` },
           ...(reg.registryId ? [{ label: t.passport.registry, value: <span className="font-mono text-xs">{reg.registryId}</span> }] : []),
+          ...(r.invoice
+            ? [{
+                label: t.passport.invoice,
+                value: (
+                  <span className="flex flex-wrap items-center gap-x-2">
+                    <span className="break-all font-mono text-xs" data-testid="invoice-key">{formatAccessKey(r.invoice.accessKey)}</span>
+                    <span className="text-xs text-muted">{t.passport.installmentShort(r.invoice.installment)}</span>
+                  </span>
+                ),
+              }]
+            : []),
           { label: t.passport.creditor, value: reg.creditor.name },
         ]}
       />

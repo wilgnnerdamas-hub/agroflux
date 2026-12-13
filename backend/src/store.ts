@@ -47,6 +47,7 @@ function upgrade(db: DbShape): DbShape {
     r.assignment = { ...a, ...r.assignment, explorerUrls: { ...a.explorerUrls, ...r.assignment?.explorerUrls } };
     r.registry ??= emptyRegistry();
     r.listing ??= emptyListing();
+    r.invoice ??= null; // v1.5
     // v1.3: dados antigos pertencem à Distribuidora Demo.
     r.distributor = { id: (r.distributor as { id?: Receivable["distributor"]["id"] }).id ?? "dst_a", name: r.distributor.name };
     delete r.risk;
@@ -236,11 +237,11 @@ class PgPersistence implements Persistence {
           if (!r) out.push([`DELETE FROM ${s}.receivables WHERE id = $1`, [c.id]]);
           else
             out.push([
-              `INSERT INTO ${s}.receivables (id, reference, distributor_id, status, document_sha256, data, created_at, updated_at)
-               VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8)
+              `INSERT INTO ${s}.receivables (id, reference, distributor_id, status, document_sha256, identifier_hash, data, created_at, updated_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9)
                ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, distributor_id = EXCLUDED.distributor_id,
-                 document_sha256 = EXCLUDED.document_sha256, data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`,
-              [r.id, r.reference, r.distributor.id, r.status, r.documents[0]?.sha256 ?? null, json(r), r.createdAt, r.updatedAt],
+                 document_sha256 = EXCLUDED.document_sha256, identifier_hash = EXCLUDED.identifier_hash, data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`,
+              [r.id, r.reference, r.distributor.id, r.status, r.documents[0]?.sha256 ?? null, r.invoice?.identifierHash ?? null, json(r), r.createdAt, r.updatedAt],
             ]);
           break;
         }

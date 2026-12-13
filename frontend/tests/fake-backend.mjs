@@ -182,7 +182,12 @@ const server = createServer(async (req, res) => {
       const sha = createHash("sha256").update(bytes).digest("hex");
       const client = req.headers["x-client-sha256"];
       if (client && client !== sha) return err(res, 422, "HASH_MISMATCH", "O hash do documento não confere.");
-      const dup = [...db.values()].find((x) => x.documents[0].sha256 === sha);
+      // v1.5 (§17): com nota, unicidade por chave + parcela; sem nota, por arquivo.
+      const invoice = data.invoice ? { accessKey: data.invoice.accessKey, installment: String(data.invoice.installment).padStart(3, "0") } : null;
+      if (invoice) invoice.identifierHash = createHash("sha256").update(`${invoice.accessKey}:${invoice.installment}`).digest("hex");
+      const dupInst = invoice && [...db.values()].find((x) => x.invoice?.identifierHash === invoice.identifierHash);
+      if (dupInst) return err(res, 409, "DUPLICATE_INSTALLMENT", `A parcela ${invoice.installment} desta nota já está registrada como ${dupInst.reference}.`, { details: { reference: dupInst.reference, registryId: dupInst.registry.registryId } });
+      const dup = !invoice && [...db.values()].find((x) => x.documents[0].sha256 === sha);
       if (dup) return err(res, 409, "DUPLICATE_DOCUMENT", `Este documento já está registrado na registradora (simulada) como ${dup.reference} (${dup.registry.registryId}).`, { details: { reference: dup.reference, registryId: dup.registry.registryId } });
       n += 1;
       const id = `rcv_test${n}`;
@@ -196,7 +201,7 @@ const server = createServer(async (req, res) => {
         selectedOfferId: null, debtorConfirmation: emptyDc(), assignment: emptyAssignment(),
         registry: { status: "registered", isSimulated: true, registrarName: "Registradora Demo (simulada)", registryId, registeredAt: now(), documentSha256: sha, creditor: { kind: "distributor", name: "Distribuidora Demo", wallet: null }, paymentDomicile: null },
         listing: { status: "none", publishedAt: null, terms: null, chain: null },
-        offers: [], createdAt: now(), updatedAt: now(),
+        offers: [], invoice, createdAt: now(), updatedAt: now(),
       };
       db.set(id, r);
       return send(res, 201, r);

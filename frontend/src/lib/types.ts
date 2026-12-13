@@ -240,6 +240,12 @@ export interface Distributor {
 }
 
 // v1.2 (§3.11): registradora SIMULADA.
+export interface Invoice {
+  accessKey: string;
+  installment: string;
+  identifierHash: string;
+}
+
 export interface Registry {
   status: "none" | "registered";
   isSimulated: true;
@@ -247,6 +253,8 @@ export interface Registry {
   registryId: string | null;
   registeredAt: string | null;
   documentSha256: string | null;
+  /** v1.5: presente só quando há nota. */
+  identifierHash?: string;
   creditor: { kind: "distributor" | "funder"; name: string; wallet: string | null };
   paymentDomicile: { payeeName: string; instruction: string; updatedAt: string } | null;
 }
@@ -325,6 +333,8 @@ export interface Receivable {
   assignment: Assignment;
   registry: Registry;
   listing: Listing;
+  /** v1.5 (§17): chave de acesso da NF-e + parcela. null (ou ausente em dados antigos) sem nota. */
+  invoice?: Invoice | null;
   documentCheck?: DocumentCheck;
   riskMemos?: Partial<Record<"pt" | "en", RiskMemo>>;
   createdAt: string;
@@ -376,6 +386,7 @@ export interface CreateReceivableInput {
   dueDate: string;
   documentKind: DocumentKind;
   distributorId?: DistributorId;
+  invoice?: { accessKey: string; installment: string };
 }
 
 export interface Offer {
@@ -569,6 +580,7 @@ export type ApiErrorCode =
   | "CONFIRMATION_LINK_EXPIRED"
   // v1.2
   | "DUPLICATE_DOCUMENT"
+  | "DUPLICATE_INSTALLMENT"
   // 11/10
   | "AI_UNAVAILABLE"
   // 08/12 (pendência 15)

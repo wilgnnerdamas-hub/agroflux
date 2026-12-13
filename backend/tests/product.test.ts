@@ -11,7 +11,7 @@ import { loadConfig } from "../src/config.js";
 import { wrapPglite, type Db } from "../src/db/db.js";
 import { fixedCdi } from "../src/pricing/cdi.js";
 import { Store } from "../src/store.js";
-import { fakeChain, form, PUBLISH_BODY, TODAY, uniquePdf, validInput } from "./helpers.js";
+import { fakeChain, form, PUBLISH_BODY, testAccessKey, TODAY, uniquePdf, validInput } from "./helpers.js";
 
 let pglite: PGlite;
 let db: Db;
@@ -67,7 +67,7 @@ async function makeProduct() {
   const fndB = await auth.createOrganization({ kind: "funder", name: "Banco Beta", funderType: "bank" }, null);
 
   async function createReceivable(token: string, extra: Record<string, unknown> = {}) {
-    const res = await app.inject({ method: "POST", url: "/api/v1/receivables", headers: { authorization: `Bearer ${token}` }, payload: form({ ...validInput(), ...extra }, uniquePdf()) });
+    const res = await app.inject({ method: "POST", url: "/api/v1/receivables", headers: { authorization: `Bearer ${token}` }, payload: form({ ...validInput(), invoice: { accessKey: testAccessKey(), installment: 1 }, ...extra }, uniquePdf()) });
     return { status: res.statusCode, body: res.json() };
   }
 

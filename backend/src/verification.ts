@@ -1,4 +1,5 @@
 // GET /receivables/:id/verification (§5.6 e §6.7): confere as transações e contas na Devnet contra os dados guardados.
+import { identifierHash, lockHash } from "./invoice.js";
 import type { AssignmentGateway } from "./chain/assignment.js";
 import { confirmationHash, payloadHash, termsHash } from "./chain/payload.js";
 import { ChainUnavailableError, type ChainGateway } from "./chain/solana.js";
@@ -7,7 +8,7 @@ import { EXT, getReceivable, sha256Hex } from "./receivables.js";
 import type { Store } from "./store.js";
 import type { Verification, VerificationCheck } from "./types.js";
 
-function parseMemo(memo: string | null): { doc?: unknown; ph?: unknown } {
+function parseMemo(memo: string | null): { doc?: unknown; ph?: unknown; iid?: unknown } {
   try {
     return memo ? JSON.parse(memo) : {};
   } catch {
@@ -56,6 +57,14 @@ export async function verifyReceivable(store: Store, chain: ChainGateway, id: st
       label: "Hash dos dados do recebível confere",
     },
   ];
+  // v1.5 (§17): a chave de acesso + parcela recalculadas batem com o identificador gravado no memo v2.
+  if (r.invoice) {
+    checks.push({
+      name: "invoice_identifier_matches",
+      passed: parsed.iid === r.invoice.identifierHash && identifierHash(r.invoice.accessKey, r.invoice.installment) === r.invoice.identifierHash,
+      label: "Chave da NF-e + parcela confere on-chain",
+    });
+  }
 
   // v1.1 (§6.3): confere também a confirmação do sacado, quando houver uma registrada.
   const dc = r.debtorConfirmation;
@@ -109,7 +118,7 @@ export async function verifyReceivable(store: Store, chain: ChainGateway, id: st
   if (gateway && r.status === "assigned" && a.tokenMint && a.funderId) {
     let info;
     try {
-      info = await gateway.inspect({ assetMint: a.tokenMint, funderId: a.funderId, documentSha256: doc.sha256 });
+      info = await gateway.inspect({ assetMint: a.tokenMint, funderId: a.funderId, documentSha256: lockHash(r) });
     } catch (e) {
       throw unavailable(e);
     }
@@ -149,7 +158,7 @@ export async function verifyReceivable(store: Store, chain: ChainGateway, id: st
     if (a.documentLock) {
       checks.push({
         name: "document_lock_matches",
-        passed: !!lock && lock.documentSha256 === doc.sha256 && lock.assetMint === a.tokenMint && lock.funder === a.funderWallet,
+        passed: !!lock && lock.documentSha256 === lockHash(r) && lock.assetMint === a.tokenMint && lock.funder === a.funderWallet,
         label: "Documento travado on-chain contra segunda cessão",
       });
     }

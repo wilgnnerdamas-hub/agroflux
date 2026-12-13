@@ -26,7 +26,7 @@ import type { Health } from "./types.js";
 import { detectMime, validateReceivableInput } from "./validation.js";
 import { verifyReceivable } from "./verification.js";
 
-export const API_VERSION = "1.4.0";
+export const API_VERSION = "1.5.0";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -161,7 +161,7 @@ export async function routes(api: FastifyInstance, deps: RouteDeps) {
     // v1.4: no produto, a distribuidora é a empresa da sessão (o campo do cliente é ignorado).
     const owner = orgOf(req);
     if (owner && parsed && typeof parsed === "object") delete (parsed as Record<string, unknown>).distributorId;
-    const result = validateReceivableInput(parsed);
+    const result = validateReceivableInput(parsed, undefined, { requireInvoice: !!auth });
     const fieldErrors = result.ok ? {} : { ...result.fieldErrors };
     if (!document || document.bytes.length === 0) fieldErrors.document = FILE_MESSAGE;
     if (Object.keys(fieldErrors).length || !result.ok || !document) {

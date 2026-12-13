@@ -1,6 +1,6 @@
-# AgroFlux — Contrato da API (v1.4)
+# AgroFlux — Contrato da API (v1.5)
 
-> **Status:** v1.4 (§16, contas e permissões fora da demo) aprovada pela gestão em 12/12/2026 (G8). v1.3 definida pela gestão em 10/10/2026 (v1.2 e v1.1 de 10/10 e 09/10/2026; v1.0 de 09/10/2026).
+> **Status:** v1.5 (§17, unicidade por chave da NF-e + parcela) aprovada pela gestão em 13/12/2026 (G9). v1.4 (§16, contas e permissões fora da demo) aprovada pela gestão em 12/12/2026 (G8). v1.3 definida pela gestão em 10/10/2026 (v1.2 e v1.1 de 10/10 e 09/10/2026; v1.0 de 09/10/2026).
 > As partes novas estão marcadas com **[v1.1]**, **[v1.2]** e **[v1.3]**. A v1.3 está concentrada no §15.
 > **Vale para:** frontend, backend e blockchain.
 > **Regra de mudança:** nenhum campo, estado ou endpoint muda sem atualizar este arquivo e avisar as três frentes (ver §13).
@@ -1202,6 +1202,7 @@ Enquanto a API não estiver pronta, o frontend pode rodar com `NEXT_PUBLIC_API_M
 | 1.2 | 10/10/2026 | (Ajuste do mesmo dia: avisos de simulação concentrados na faixa fixa e no painel "Sobre a demo"; `offerCount` no resumo da lista.) Definida pela gestão. Registradora simulada (§3.11), publicação com termo de coobrigação (§3.12, §5.16–5.17, §6.6), propostas e financiadores demo (§3.13, §5.18–5.21), trava por documento e prova de recusa (§3.10.1, §5.22, §6.5), verificação da cessão (§6.7), transparência (§5.23), estado `published` e `DUPLICATE_DOCUMENT`. |
 | 1.3 | 10/10/2026 | Definida pela gestão (G4). Precificação CDI + spread em dias úteis, risco (score, rating AA–H, perda esperada), taxa da AgroFlux on-chain (escrow com terceira perna), três distribuidoras demo e painel de administração (§15). |
 | 1.4 | 12/12/2026 | Aprovada pela gestão (G8). Fora da demo: contas, sessão por token, 2FA, empresas, convites e permissões por empresa (§16); `RATE_LIMITED` (§9). A demo não muda. |
+| 1.5 | 13/12/2026 | Aprovada pela gestão (G9). Identificador da nota (chave de acesso da NF-e + parcela): unicidade, memo v2 e semente da trava on-chain (§17); `DUPLICATE_INSTALLMENT`. O programa on-chain não muda. |
 | 1.3.1 | 12/10/2026 | Pedido da gestão: o visitante escolhe na entrada qual financiador demo operar, e qualquer um deles pode propor pela tela (§5.18). B e C continuam com as propostas automáticas ao publicar. |
 
 ---
@@ -1448,3 +1449,61 @@ Sem sessão: `401 UNAUTHENTICATED`. Sessão sem permissão para a rota: `403 FOR
 | 403 | `FORBIDDEN` | Sessão válida sem permissão para a rota, ou com `mfaSetupRequired`. |
 | 410 | `INVITATION_INVALID` | Convite inexistente, usado ou vencido. |
 | 429 | `TOO_MANY_ATTEMPTS` | Bloqueio temporário por tentativas (§16.2). |
+
+---
+
+## 17. v1.5 — identificador da nota: chave de acesso da NF-e + parcela **[v1.5]**
+
+Pendência 19. Um título é a **parcela de uma nota**, não um arquivo: o mesmo PDF escaneado de novo, ou com outro nome,
+continua sendo o mesmo título. O programa on-chain não muda; recebíveis antigos (sem nota) seguem as regras anteriores.
+
+### 17.1 Entrada (`POST /receivables`, campo `data`)
+
+| Campo | Tipo | Obrigatório | Regra |
+|---|---|---|---|
+| `invoice.accessKey` | string | **fora da demo, sim**; na demo, opcional | 44 dígitos (espaços e pontos são ignorados), modelo `55` (posições 21–22) e dígito verificador (módulo 11) válidos. |
+| `invoice.installment` | string \| integer | junto com `accessKey` | Número da parcela (`nDup` da nota), de 1 a 999. Guardado com 3 dígitos: `"001"`. |
+
+Erros de validação em `fieldErrors["invoice.accessKey"]` e `fieldErrors["invoice.installment"]`.
+
+### 17.2 Modelo
+
+`Receivable.invoice`: `{ accessKey: string, installment: string, identifierHash: string } | null` (`null` sem nota).
+`Registry.identifierHash`: string, presente só quando há nota (chave de unicidade).
+
+`identifierHash` = SHA-256 (hex minúsculo) do texto `"<accessKey>:<installment>"`, por exemplo
+`"35261012345678000190550010000012341234567890:001"`. A chave de acesso fica só fora da cadeia.
+
+### 17.3 Unicidade
+
+- **Com nota:** a mesma chave + parcela não entra duas vezes → `409 DUPLICATE_INSTALLMENT`, com `details: { reference, registryId }`.
+  O mesmo arquivo pode servir a parcelas diferentes da mesma nota (a checagem por arquivo não se aplica).
+- **Sem nota (só na demo):** segue a unicidade por arquivo (`DUPLICATE_DOCUMENT`, v1.2).
+- No Postgres, índice único parcial em `receivables.identifier_hash`.
+
+### 17.4 Memo v2 e payload canônico
+
+Com nota, o payload canônico do §6.2 ganha `identifierHash` (na ordem alfabética, entre `id` e `issueDate`), e o memo
+passa a `v: 2`, com o campo `iid`:
+
+```json
+{"app":"agroflux","v":2,"evt":"receivable_registered","rid":"rcv_01J9Z3K7Q2","doc":"<sha256 do documento>","iid":"<identifierHash>","ph":"<payloadHash>"}
+```
+
+Sem nota, memo e payload continuam exatamente como no §6.2 (`v: 1`).
+
+### 17.5 Trava on-chain (§6.5)
+
+`document_hash` da instrução `settle` passa a ser o `identifierHash` quando há nota (senão, o `sha256` do documento,
+como antes). O PDA continua `["document", <32 bytes>]`; o programa não muda. A checagem `document_lock_matches` do §6.7
+compara com o mesmo valor.
+
+O `GET /verification` (§5.6) ganha, com nota, a checagem `invoice_identifier_matches` ("Chave da NF-e + parcela confere
+on-chain"): o `iid` do memo é igual ao `identifierHash`, recalculado a partir da chave e da parcela.
+
+### 17.6 Erro novo
+
+| HTTP | `code` | Quando |
+|---|---|---|
+| 409 | `DUPLICATE_INSTALLMENT` | Já existe recebível com a mesma chave de acesso e parcela. |
+

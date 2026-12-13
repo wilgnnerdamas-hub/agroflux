@@ -47,7 +47,7 @@ Dependência externa: **ext** (parceiro, jurídico ou regulador); sem marca, dep
 |---|---|---|---|
 | 17 | **Cadastro pelo XML da NF-e**: ler, validar assinatura ICP-Brasil e protocolo, preencher os campos sozinho | PDF ou imagem lidos pela IA | M |
 | 18 | **Um recebível por parcela** (grupo de cobrança da nota) | Um recebível por documento | M |
-| 19 | **Unicidade por chave + parcela** no banco e como semente da trava on-chain (o programa não muda); memo v2 com o hash do identificador | Unicidade pelo hash do arquivo | P |
+| 19 | **Unicidade por chave + parcela** no banco e como semente da trava on-chain (o programa não muda); memo v2 com o hash do identificador | ✅ 13/12 (contrato v1.5 §17, B30): chave da NF-e + parcela única (banco e app), memo v2 e semente da trava. Obrigatória fora da demo | P |
 | 20 | **Verificador público por chave + parcela**, além do arquivo | Só por arquivo | P |
 
 Os itens 17 a 20 mudam o contrato da API (`docs/api-contract.md`): precisam de OK da gestão antes.
