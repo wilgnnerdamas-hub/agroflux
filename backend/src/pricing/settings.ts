@@ -1,9 +1,16 @@
 // Configurações de operação da AgroFlux (contrato v1.3, §15.5). Editáveis no painel de administração.
 import { ApiError } from "../errors.js";
-import type { FunderType, Rating, Settings } from "../types.js";
+import type { FunderType, Rating, Settings, SimulatedFunderType } from "../types.js";
 
 export const RATINGS: Rating[] = ["AA", "A", "B", "C", "D", "E", "F", "G", "H"];
-const FUNDER_TYPES: FunderType[] = ["simulated_fidc", "simulated_bank", "simulated_cooperative"];
+const FUNDER_TYPES: SimulatedFunderType[] = ["simulated_fidc", "simulated_bank", "simulated_cooperative"];
+
+// v1.4: o financiador real usa a mesma regra de IOF do tipo simulado correspondente ("other" segue a do FIDC).
+export function iofKey(t: FunderType): SimulatedFunderType {
+  if (t === "bank" || t === "simulated_bank") return "simulated_bank";
+  if (t === "cooperative" || t === "simulated_cooperative") return "simulated_cooperative";
+  return "simulated_fidc";
+}
 
 // IOF de operação de crédito PJ (premissa da demo, a validar com especialista tributário).
 export const IOF_RULE = { dailyRate: 0.000041, additionalRate: 0.0038 };

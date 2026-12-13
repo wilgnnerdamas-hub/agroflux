@@ -79,33 +79,46 @@ export function listOffers(store: Store, id: string): OfferList {
   return { isSimulated: true, disclaimer: OFFERS_DISCLAIMER, items: store.getOffers(r.id) ?? [] };
 }
 
-function validateProposal(body: unknown) {
+/** v1.4: no produto, o financiador é a empresa da sessão. */
+export type ProposingFunder = Pick<FunderDef, "id" | "name" | "type">;
+
+function validateProposal(body: unknown, funder?: ProposingFunder) {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const fieldErrors: Record<string, string> = {};
   // v1.3.1: qualquer financiador demo pode propor pela tela; B e C também seguem com as propostas automáticas.
-  if (!isFunderId(b.funderId)) fieldErrors.funderId = "Selecione um financiador demo válido.";
+  // v1.4: com a sessão, um funderId diferente da própria empresa é recusado.
+  if (funder) {
+    if (b.funderId !== undefined && b.funderId !== funder.id) fieldErrors.funderId = "Você só pode propor em nome da sua empresa.";
+  } else if (!isFunderId(b.funderId)) fieldErrors.funderId = "Selecione um financiador demo válido.";
   const spread = b.spreadBps;
   if (!Number.isInteger(spread) || (spread as number) < 50 || (spread as number) > 3_000) fieldErrors.spreadBps = "Informe um spread entre 0,50% e 30,00% ao ano.";
   const fees = b.feesCents;
   if (!Number.isInteger(fees) || (fees as number) < 0 || (fees as number) > 100_000) fieldErrors.feesCents = "Informe tarifas entre R$ 0 e R$ 1.000.";
-  return { fieldErrors, funderId: b.funderId as Offer["funder"]["id"], spreadBps: spread as number, feesCents: fees as number };
+  const f: ProposingFunder | null = funder ?? (isFunderId(b.funderId) ? funderDef(b.funderId) : null);
+  return { fieldErrors, funder: f!, spreadBps: spread as number, feesCents: fees as number };
 }
 
 // §15.1: simulação de preço sem alterar estado (prévia do formulário do financiador).
-export async function quoteOffer(store: Store, pricing: PricingService, id: string, body: unknown): Promise<Quote> {
+export async function quoteOffer(store: Store, pricing: PricingService, id: string, body: unknown, funder?: ProposingFunder): Promise<Quote> {
   const r = getReceivable(store, id);
-  const v = validateProposal(body);
+  const v = validateProposal(body, funder);
   if (Object.keys(v.fieldErrors).length) throw new ApiError(422, "VALIDATION_ERROR", "Alguns campos precisam de ajuste.", v.fieldErrors);
-  return pricing.quote(r, funderDef(v.funderId).type, v.spreadBps, v.feesCents);
+  return pricing.quote(r, v.funder.type, v.spreadBps, v.feesCents);
 }
 
 // §5.18: o financiador escolhido na entrada envia ou revisa a proposta (uma por financiador e recebível).
-export async function proposeOffer(store: Store, pricing: PricingService, id: string, body: unknown): Promise<{ offer: Offer; receivable: Receivable }> {
+export async function proposeOffer(
+  store: Store,
+  pricing: PricingService,
+  id: string,
+  body: unknown,
+  funder?: ProposingFunder,
+): Promise<{ offer: Offer; receivable: Receivable }> {
   const r = getReceivable(store, id);
-  const v = validateProposal(body);
+  const v = validateProposal(body, funder);
   if (Object.keys(v.fieldErrors).length) throw new ApiError(422, "VALIDATION_ERROR", "Alguns campos precisam de ajuste.", v.fieldErrors);
   if (r.status !== "published") throw invalidState("Este recebível não está aberto para propostas.");
-  const f = funderDef(v.funderId);
+  const f = v.funder;
   const q = await pricing.quote(r, f.type, v.spreadBps, v.feesCents);
   if (q.netAmountCents <= 0) {
     throw new ApiError(422, "VALIDATION_ERROR", "Alguns campos precisam de ajuste.", { spreadBps: "Com esse spread e esse prazo, o valor líquido ficaria negativo." });

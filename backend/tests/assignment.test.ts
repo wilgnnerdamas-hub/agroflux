@@ -44,8 +44,8 @@ function fakeAssignment(over: Partial<AssignmentGateway> = {}): AssignmentGatewa
         mint: { supply: 1, decimals: 0, mintAuthorityRevoked: true },
         metadataPayloadHash: inspectPayloadHash,
         funderBalance: 1,
-        settlement: s ? { assetMint: s.assetMint, settlementMint: "TbrlMint111", distributor: "Distributor111", funder: WALLETS[funderId], amount: s.amount, fee: s.fee, treasury: TREASURY } : null,
-        documentLock: s ? { documentSha256, assetMint: s.assetMint, funder: WALLETS[funderId], amount: s.amount } : null,
+        settlement: s ? { assetMint: s.assetMint, settlementMint: "TbrlMint111", distributor: "Distributor111", funder: WALLETS[funderId as keyof typeof WALLETS], amount: s.amount, fee: s.fee, treasury: TREASURY } : null,
+        documentLock: s ? { documentSha256, assetMint: s.assetMint, funder: WALLETS[funderId as keyof typeof WALLETS], amount: s.amount } : null,
       };
     },
     readBalances: async (addresses) => addresses.map((address) => ({ address, solLamports: 0, settlementUnits: 1_000 })),

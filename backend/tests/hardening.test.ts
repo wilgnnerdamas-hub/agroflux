@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.js";
 import { makeApp } from "./helpers.js";
 
-const prod = { APP_ENV: "production", FRONTEND_ORIGIN: "https://app.exemplo.com", DATABASE_URL: "postgres://u:p@localhost:5432/agroflux" };
+const prod = { APP_ENV: "production", FRONTEND_ORIGIN: "https://app.exemplo.com", DATABASE_URL: "postgres://u:p@localhost:5432/agroflux", AUTH_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64") };
 
 describe("APP_ENV", () => {
   it("usa demo por padrão e recusa valor desconhecido", () => {
@@ -17,6 +17,8 @@ describe("APP_ENV", () => {
     expect(() => loadConfig({ ...prod, FRONTEND_ORIGIN: "http://localhost:3000" })).toThrow(/https/);
     expect(() => loadConfig({ ...prod, APP_ENV: "staging", RATE_LIMIT_PER_MIN: "0" })).toThrow(/RATE_LIMIT/);
     expect(() => loadConfig({ ...prod, DATABASE_URL: "" })).toThrow(/DATABASE_URL/);
+    expect(() => loadConfig({ ...prod, AUTH_ENCRYPTION_KEY: "curta" })).toThrow(/AUTH_ENCRYPTION_KEY/);
+    expect(() => loadConfig({ ...prod, ASSIGNMENT_ENABLED: "true" })).toThrow(/ASSIGNMENT_ENABLED/);
   });
 
   it("na demo, /demo/reset continua possível", () => {

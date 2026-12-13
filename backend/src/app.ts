@@ -20,7 +20,10 @@ import { createOpenAiCaller } from "./ai/openai.js";
 import { Registrar } from "./registration.js";
 import { routes } from "./routes.js";
 import { Store } from "./store.js";
-import { createPgDb } from "./db/db.js";
+import { createPgDb, type Db } from "./db/db.js";
+import { AuthService } from "./auth/service.js";
+import { parseEncryptionKey } from "./auth/crypto.js";
+import { demoDirectory, type PartyDirectory } from "./admin.js";
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -38,16 +41,31 @@ export interface AppDeps {
   aiCaller?: ClaudeToolCaller;
   // Falha ao gravar no Postgres. O servidor encerra o processo para recarregar o estado do banco.
   onFatal?: (err: unknown) => void;
+  // Banco e schema já abertos (testes do produto). Em produção, vêm de DATABASE_URL e do schema `public`.
+  db?: Db;
+  dbSchema?: string;
+  // Relógio das contas (testes do 2FA).
+  authNow?: () => number;
 }
 
-// Postgres com DATABASE_URL; sem ela, arquivo JSON em DATA_DIR (só a demo).
-export async function openStore(config: Config, onFatal?: (err: unknown) => void): Promise<Store> {
-  if (config.databaseUrl) return Store.openPostgres(createPgDb(config.databaseUrl), { onFatal });
-  return new Store(config.dataDir);
-}
-
-export async function buildApp({ config, chain, store: given, confirmTimeoutMs, assignmentGateway, cdiProvider, today, aiCaller, onFatal }: AppDeps) {
-  const store = given ?? (await openStore(config, onFatal));
+export async function buildApp({ config, chain, store: given, confirmTimeoutMs, assignmentGateway, cdiProvider, today, aiCaller, onFatal, db: givenDb, dbSchema = "public", authNow }: AppDeps) {
+  // Postgres com DATABASE_URL; sem ela, arquivo JSON em DATA_DIR (só a demo).
+  const db = givenDb ?? (config.databaseUrl ? createPgDb(config.databaseUrl) : null);
+  const store = given ?? (db ? await Store.openPostgres(db, { schema: dbSchema, onFatal }) : new Store(config.dataDir));
+  // v1.4 (§16): fora da demo, contas e permissões.
+  const product = config.appEnv !== "demo";
+  let auth: AuthService | null = null;
+  if (product) {
+    if (!db || !config.authEncryptionKey) throw new Error("Fora da demo, o servidor precisa de DATABASE_URL e AUTH_ENCRYPTION_KEY.");
+    auth = new AuthService(db, dbSchema, parseEncryptionKey(config.authEncryptionKey), authNow, config.frontendOrigins[0]);
+    await auth.init();
+  }
+  const directory: PartyDirectory = auth
+    ? {
+        funders: () => auth!.organizations("funder").map((o) => ({ id: o.id, name: o.name, type: o.funderType!, mode: "interactive" as const })),
+        distributors: () => auth!.organizations("distributor").map((o) => ({ id: o.id, name: o.name })),
+      }
+    : demoDirectory;
   const app = Fastify({
     logger: process.env.NODE_ENV === "test" ? false : { level: "info" },
     // Atrás do proxy do provedor (Railway): o IP do cliente vem de X-Forwarded-For (limite por IP).
@@ -71,7 +89,7 @@ export async function buildApp({ config, chain, store: given, confirmTimeoutMs, 
   await app.register(cors, {
     origin: config.frontendOrigins,
     methods: ["GET", "POST", "PUT", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Accept", "Idempotency-Key", "X-Client-Sha256"],
+    allowedHeaders: ["Content-Type", "Accept", "Idempotency-Key", "X-Client-Sha256", "Authorization"],
   });
   await app.register(multipart, {
     limits: { fileSize: MAX_FILE_BYTES, files: 1, fields: 5 },
@@ -101,7 +119,7 @@ export async function buildApp({ config, chain, store: given, confirmTimeoutMs, 
   const climate = config.climateFromOpenMeteo ? new ClimateService() : null;
   if (climate) void climate.warm(store.all().map((r) => r.debtor.state));
   const pricing = new PricingService(store, cdi, today, climate);
-  const listings = new ListingService(store, chain, pricing, confirmTimeoutMs, (msg, err) => app.log.error({ err }, msg));
+  const listings = new ListingService(store, chain, pricing, confirmTimeoutMs, (msg, err) => app.log.error({ err }, msg), !product);
   listings.resumePending();
 
   // Função B só liga com ASSIGNMENT_ENABLED=true e a configuração completa (§5.14).
@@ -140,8 +158,10 @@ export async function buildApp({ config, chain, store: given, confirmTimeoutMs, 
     assignments,
     assignmentGateway: activeGateway,
     pricing,
-    admin: new AdminService(store, pricing, activeGateway),
+    admin: new AdminService(store, pricing, activeGateway, directory),
+    auth,
+    directory,
     demoResetEnabled: config.demoResetEnabled,
   });
-  return { app, registrar, confirmations, listings, assignments, store, pricing, ai };
+  return { app, registrar, confirmations, listings, assignments, store, pricing, ai, auth };
 }

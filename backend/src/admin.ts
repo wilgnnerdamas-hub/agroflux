@@ -7,7 +7,18 @@ import { FUNDER_DEFS } from "./funders.js";
 import { RATINGS } from "./pricing/settings.js";
 import type { PricingService } from "./pricing/service.js";
 import type { Store } from "./store.js";
-import type { Offer, Rating, Receivable } from "./types.js";
+import type { Distributor, Funder, Offer, Rating, Receivable } from "./types.js";
+
+/** v1.4: quem aparece nos painéis. Na demo, as listas fixas; no produto, as empresas cadastradas. */
+export interface PartyDirectory {
+  funders(): Pick<Funder, "id" | "name" | "type" | "mode">[];
+  distributors(): Pick<Distributor, "id" | "name">[];
+}
+
+export const demoDirectory: PartyDirectory = {
+  funders: () => FUNDER_DEFS,
+  distributors: () => DISTRIBUTOR_DEFS,
+};
 
 const SETTLED: Receivable["status"][] = ["assigned"];
 const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
@@ -22,6 +33,7 @@ export class AdminService {
     private readonly store: Store,
     private readonly pricing: PricingService,
     private readonly gateway: AssignmentGateway | null,
+    private readonly directory: PartyDirectory = demoDirectory,
   ) {}
 
   private all() {
@@ -93,7 +105,7 @@ export class AdminService {
     const wallets = this.gateway?.parties.funderWallets ?? null;
     const balances = this.gateway && wallets ? await this.gateway.readBalances(Object.values(wallets)).catch(() => []) : [];
     return {
-      items: FUNDER_DEFS.map((f) => {
+      items: this.directory.funders().map((f) => {
         const mine = offersOf(f.id);
         const won = mine.filter(({ o }) => o.status === "selected");
         const bought = won.filter(({ r }) => SETTLED.includes(r.status));
@@ -119,7 +131,7 @@ export class AdminService {
   distributors() {
     const all = this.all();
     return {
-      items: DISTRIBUTOR_DEFS.map((d) => {
+      items: this.directory.distributors().map((d) => {
         const mine = all.filter((r) => r.distributor.id === d.id);
         const settled = mine.filter((r) => SETTLED.includes(r.status));
         const total = mine.reduce((s, r) => s + r.amountCents, 0);

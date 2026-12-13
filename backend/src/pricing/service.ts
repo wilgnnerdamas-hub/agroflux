@@ -6,7 +6,7 @@ import { todayBrasilia } from "./calendar.js";
 import type { CdiProvider } from "./cdi.js";
 import type { ClimateService } from "../risk-model/climate.js";
 import { price, toBps } from "./pricing.js";
-import { IOF_RULE } from "./settings.js";
+import { IOF_RULE, iofKey } from "./settings.js";
 
 export class PricingService {
   constructor(
@@ -53,7 +53,7 @@ export class PricingService {
       cdiAnnual: reference.cdiAnnualBps / 10_000,
       spreadAnnual: spreadBps / 10_000,
       funderFeesCents: feesCents,
-      iof: s.iofByFunderType[funderType] ? IOF_RULE : null,
+      iof: s.iofByFunderType[iofKey(funderType)] ? IOF_RULE : null,
       platformFeeBps: s.platformFeeBps,
       registryFeeCents: s.registryFeeCents,
     });

@@ -14,10 +14,10 @@ Dependência externa: **ext** (parceiro, jurídico ou regulador); sem marca, dep
 
 | # | Pendência | Hoje | Esforço |
 |---|---|---|---|
-| 1 | **Contas e login** para distribuidora, financiador e admin (e-mail + senha forte ou link mágico, 2FA para admin e financiador) | Não existe: o usuário "entra como" qualquer papel | M |
-| 2 | **Autorização por recurso**: cada distribuidora vê só os seus recebíveis; cada financiador, só as suas propostas e a sua carteira | Todos os endpoints abertos | M |
-| 3 | **Organizações** (empresa com vários usuários e papéis internos) | Três distribuidoras e três financiadores fixos no código (`backend/src/distributors.ts`, `backend/src/funders.ts`) | M |
-| 4 | **`/admin` protegido** (leitura e, principalmente, `PUT /admin/settings`) | Sem senha (`backend/src/routes.ts:173`) | P |
+| 1 | **Contas e login** para distribuidora, financiador e admin (e-mail + senha forte ou link mágico, 2FA para admin e financiador) | 🟡 12/12: API pronta (B28: login, 2FA, convites, sessão). Falta: telas no frontend e recuperação de senha por e-mail | M |
+| 2 | **Autorização por recurso**: cada distribuidora vê só os seus recebíveis; cada financiador, só as suas propostas e a sua carteira | ✅ 12/12 na API (B28): tabela única de permissões, 404 para recurso de outra empresa | M |
+| 3 | **Organizações** (empresa com vários usuários e papéis internos) | ✅ 12/12 na API (B28): empresas no banco, convites, admin da empresa. A demo mantém as listas fixas | M |
+| 4 | **`/admin` protegido** (leitura e, principalmente, `PUT /admin/settings`) | ✅ 12/12 (B28): só admin da plataforma, com 2FA e auditoria. Na demo, segue aberto | P |
 | 5 | **`/demo/reset` e seed fora de produção** | ✅ 08/12: `APP_ENV`; fora da demo o backend recusa subir com reset ligado (B26) | P |
 | 6 | **Link de aceite do produtor** com identidade verificada (código por SMS ou e-mail, registro de IP e horário) | Token no link, sem confirmar quem clicou | M |
 

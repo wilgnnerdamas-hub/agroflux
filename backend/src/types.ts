@@ -52,12 +52,19 @@ export type EventType =
 
 export type ProductCategory = "fertilizer" | "crop_protection" | "seed" | "other";
 export type DocumentKind = "test_invoice" | "test_contract" | "other";
-export type FunderType = "simulated_fidc" | "simulated_bank" | "simulated_cooperative";
+export type SimulatedFunderType = "simulated_fidc" | "simulated_bank" | "simulated_cooperative";
+// v1.4 (§16.1): tipo de um financiador real (empresa cadastrada).
+export type OrgFunderType = "fidc" | "bank" | "cooperative" | "other";
+export type FunderType = SimulatedFunderType | OrgFunderType;
 export type OfferStatus = "available" | "selected" | "unavailable";
 // v1.2 (§3.13)
-export type FunderId = "fnd_a" | "fnd_b" | "fnd_c";
+export type DemoFunderId = "fnd_a" | "fnd_b" | "fnd_c";
+// v1.4 (§16.4): no produto, o id é o da empresa.
+export type OrgId = `org_${string}`;
+export type FunderId = DemoFunderId | OrgId;
 // v1.3 (§15.4)
-export type DistributorId = "dst_a" | "dst_b" | "dst_c";
+export type DemoDistributorId = "dst_a" | "dst_b" | "dst_c";
+export type DistributorId = DemoDistributorId | OrgId;
 export type Rating = "AA" | "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H";
 export type FunderMode = "interactive" | "automatic";
 
@@ -236,7 +243,7 @@ export interface Settings {
   cdi: { source: "bcb" | "manual"; manualAnnualBps: number };
   platformFeeBps: number;
   registryFeeCents: number;
-  iofByFunderType: Record<FunderType, boolean>;
+  iofByFunderType: Record<SimulatedFunderType, boolean>;
   lgdBps: { withCoobligation: number; withoutCoobligation: number };
   ratings: Record<Rating, { pdAnnualBps: number; spreadBps: number }>;
 }
@@ -258,7 +265,8 @@ export interface Distributor {
   id: DistributorId;
   name: string;
   wallet: string | null;
-  isSimulated: true;
+  // v1.4: false para empresas reais (fora da demo).
+  isSimulated: boolean;
 }
 
 // v1.2 (§3.11): registradora SIMULADA.
@@ -296,7 +304,8 @@ export interface Funder {
   type: FunderType;
   mode: FunderMode;
   wallet: string | null;
-  isSimulated: true;
+  // v1.4: false para empresas reais (fora da demo).
+  isSimulated: boolean;
 }
 
 export interface Receivable {
@@ -570,7 +579,14 @@ export type ApiErrorCode =
   // 11/10
   | "AI_UNAVAILABLE"
   // 08/12 (pendência 15)
-  | "RATE_LIMITED";
+  | "RATE_LIMITED"
+  // v1.4 (§16.5)
+  | "UNAUTHENTICATED"
+  | "INVALID_CREDENTIALS"
+  | "MFA_INVALID_CODE"
+  | "FORBIDDEN"
+  | "INVITATION_INVALID"
+  | "TOO_MANY_ATTEMPTS";
 
 export interface ApiErrorBody {
   error: {

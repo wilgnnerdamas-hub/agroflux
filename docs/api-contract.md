@@ -1,6 +1,6 @@
 # AgroFlux — Contrato da API (v1.4)
 
-> **Status:** v1.4 (§16, contas e permissões fora da demo) **proposta em 12/12/2026, aguardando o OK da gestão** para o §16.4. v1.3 definida pela gestão em 10/10/2026 (v1.2 e v1.1 de 10/10 e 09/10/2026; v1.0 de 09/10/2026).
+> **Status:** v1.4 (§16, contas e permissões fora da demo) aprovada pela gestão em 12/12/2026 (G8). v1.3 definida pela gestão em 10/10/2026 (v1.2 e v1.1 de 10/10 e 09/10/2026; v1.0 de 09/10/2026).
 > As partes novas estão marcadas com **[v1.1]**, **[v1.2]** e **[v1.3]**. A v1.3 está concentrada no §15.
 > **Vale para:** frontend, backend e blockchain.
 > **Regra de mudança:** nenhum campo, estado ou endpoint muda sem atualizar este arquivo e avisar as três frentes (ver §13).
@@ -1201,7 +1201,7 @@ Enquanto a API não estiver pronta, o frontend pode rodar com `NEXT_PUBLIC_API_M
 | 1.1 | 09/10/2026 | Aprovada pela gestão. Confirmação do sacado (§3.9, §4.5, §5.10–5.13, §6.3), cessão tokenizada (§3.10, §4.6, §4.7, §5.14, §6.4), confirmação obrigatória antes da seleção (G1), `features` no health e novos totais. |
 | 1.2 | 10/10/2026 | (Ajuste do mesmo dia: avisos de simulação concentrados na faixa fixa e no painel "Sobre a demo"; `offerCount` no resumo da lista.) Definida pela gestão. Registradora simulada (§3.11), publicação com termo de coobrigação (§3.12, §5.16–5.17, §6.6), propostas e financiadores demo (§3.13, §5.18–5.21), trava por documento e prova de recusa (§3.10.1, §5.22, §6.5), verificação da cessão (§6.7), transparência (§5.23), estado `published` e `DUPLICATE_DOCUMENT`. |
 | 1.3 | 10/10/2026 | Definida pela gestão (G4). Precificação CDI + spread em dias úteis, risco (score, rating AA–H, perda esperada), taxa da AgroFlux on-chain (escrow com terceira perna), três distribuidoras demo e painel de administração (§15). |
-| 1.4 | 12/12/2026 | Proposta (aguarda OK da gestão). Fora da demo: contas, sessão por token, 2FA, empresas, convites e permissões por empresa (§16); `RATE_LIMITED` (§9). A demo não muda. |
+| 1.4 | 12/12/2026 | Aprovada pela gestão (G8). Fora da demo: contas, sessão por token, 2FA, empresas, convites e permissões por empresa (§16); `RATE_LIMITED` (§9). A demo não muda. |
 | 1.3.1 | 12/10/2026 | Pedido da gestão: o visitante escolhe na entrada qual financiador demo operar, e qualquer um deles pode propor pela tela (§5.18). B e C continuam com as propostas automáticas ao publicar. |
 
 ---
@@ -1336,7 +1336,7 @@ Valores de receita são registrados na liquidação e ficam no `db.json` (`reven
 
 ## 16. v1.4 — contas, sessão, empresas e permissões **[v1.4]**
 
-Proposta de 12/12/2026 (pendências 1–4; decisões G5–G7). **Vale só fora da demo** (`APP_ENV=staging` ou `production`).
+Aprovada pela gestão em 12/12/2026 (G8; pendências 1–4; decisões G5–G7). **Vale só fora da demo** (`APP_ENV=staging` ou `production`).
 Com `APP_ENV=demo`, a API segue exatamente como nas versões anteriores: sem login e com "entrar como" (D18).
 
 ### 16.1 Modelo

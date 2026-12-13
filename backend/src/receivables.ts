@@ -117,6 +117,8 @@ export function createReceivable(
   input: CreateReceivableInput,
   doc: UploadedDocument,
   clientSha256?: string,
+  // v1.4: no produto, a distribuidora vem da sessão (empresa), não da lista demo.
+  owner?: { id: Receivable["distributor"]["id"]; name: string },
 ): Receivable {
   const sha256 = sha256Hex(doc.bytes);
   if (clientSha256 && clientSha256.trim().toLowerCase() !== sha256) {
@@ -146,6 +148,7 @@ export function createReceivable(
   const registryId = store.nextRegistryId();
   const documentId = newId("doc");
   const createdAt = now();
+  const distributor = owner ?? { id: input.distributorId ?? "dst_a", name: distributorName(input.distributorId ?? "dst_a") };
   store.saveUpload(documentId, EXT[doc.mimeType] ?? "", doc.bytes);
 
   const receivable: Receivable = {
@@ -153,7 +156,7 @@ export function createReceivable(
     reference,
     status: "created",
     isDemo: true,
-    distributor: { id: input.distributorId ?? "dst_a", name: distributorName(input.distributorId ?? "dst_a") },
+    distributor,
     debtor: input.debtor,
     product: input.product,
     cropSeason: input.cropSeason,
@@ -188,7 +191,7 @@ export function createReceivable(
       registryId,
       registeredAt: createdAt,
       documentSha256: sha256,
-      creditor: { kind: "distributor", name: distributorName(input.distributorId ?? "dst_a"), wallet: null },
+      creditor: { kind: "distributor", name: distributor.name, wallet: null },
     },
     listing: emptyListing(),
     createdAt,

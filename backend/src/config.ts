@@ -18,6 +18,8 @@ export interface Config {
   solanaRpcUrl: string;
   feePayerSecret: string | null;
   dataDir: string;
+  /** Chave (32 bytes, base64) que cifra os segredos do 2FA (`AUTH_ENCRYPTION_KEY`). Obrigatória fora da demo. */
+  authEncryptionKey: string | null;
   /** Postgres (`DATABASE_URL`). Sem ela, o estado fica em `DATA_DIR/db.json` (só na demo). */
   databaseUrl: string | null;
   demoResetEnabled: boolean;
@@ -57,6 +59,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     feePayerSecret: env.SOLANA_FEE_PAYER_SECRET?.trim() || null,
     dataDir: path.resolve(env.DATA_DIR || "./data"),
     databaseUrl: env.DATABASE_URL?.trim() || null,
+    authEncryptionKey: env.AUTH_ENCRYPTION_KEY?.trim() || null,
     demoResetEnabled: env.DEMO_RESET_ENABLED === "true",
     assignmentEnabled: env.ASSIGNMENT_ENABLED === "true",
     assignment:
@@ -92,6 +95,10 @@ export function assertSafeConfig(c: Config) {
   if (c.appEnv === "demo") return;
   const problems: string[] = [];
   if (!c.databaseUrl) problems.push("DATABASE_URL é obrigatória fora da demo (Postgres).");
+  if (!c.authEncryptionKey || Buffer.from(c.authEncryptionKey, "base64").length !== 32)
+    problems.push("AUTH_ENCRYPTION_KEY (32 bytes em base64) é obrigatória fora da demo. Gere com: openssl rand -base64 32");
+  // G8: sem carteira sem custódia (pendência 7), a cessão tokenizada fica só na demo.
+  if (c.assignmentEnabled) problems.push("ASSIGNMENT_ENABLED=true só é permitido com APP_ENV=demo (pendência 7).");
   if (c.demoResetEnabled) problems.push("DEMO_RESET_ENABLED=true só é permitido com APP_ENV=demo.");
   if (c.frontendOrigins.some((o) => !o.startsWith("https://")))
     problems.push("FRONTEND_ORIGIN precisa listar só origens https fora da demo.");

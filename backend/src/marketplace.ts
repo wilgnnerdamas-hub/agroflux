@@ -4,7 +4,7 @@ import { funderDef, isFunderId, toFunder, type FunderWallets } from "./funders.j
 import { toSummary } from "./receivables.js";
 import type { PricingService } from "./pricing/service.js";
 import type { Store } from "./store.js";
-import type { Marketplace, Portfolio, PortfolioItem } from "./types.js";
+import type { Funder, Marketplace, Portfolio, PortfolioItem } from "./types.js";
 
 export const MARKETPLACE_DISCLAIMER = "Recebíveis fictícios publicados para demonstração. Não é oferta de investimento.";
 
@@ -30,8 +30,8 @@ export function marketplace(store: Store, pricing: PricingService, funderId?: st
   return { isSimulated: true, disclaimer: MARKETPLACE_DISCLAIMER, items };
 }
 
-export function portfolio(store: Store, funderId: string, wallets: FunderWallets | null): Portfolio {
-  if (!isFunderId(funderId)) throw notFound("Financiador não encontrado.");
+export function portfolio(store: Store, funderId: string, wallets: FunderWallets | null, orgFunder?: Funder): Portfolio {
+  if (!orgFunder && !isFunderId(funderId)) throw notFound("Financiador não encontrado.");
   const items: PortfolioItem[] = store
     .all()
     .filter((r) => r.assignment.funderId === funderId && (r.status === "assignment_pending" || r.status === "assigned"))
@@ -67,7 +67,7 @@ export function portfolio(store: Store, funderId: string, wallets: FunderWallets
   const face = settled.reduce((s, i) => s + i.faceAmountCents, 0);
   return {
     isSimulated: true,
-    funder: toFunder(funderDef(funderId), wallets),
+    funder: orgFunder ?? toFunder(funderDef(funderId as Parameters<typeof funderDef>[0]), wallets),
     items,
     totals: { count: settled.length, paidAmountCents: paid, faceAmountCents: face, projectedIncomeCents: face - paid },
   };

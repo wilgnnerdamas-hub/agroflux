@@ -569,6 +569,13 @@ export type ApiErrorCode =
   | "AI_UNAVAILABLE"
   // 08/12 (pendência 15)
   | "RATE_LIMITED"
+  // v1.4 (§16.5)
+  | "UNAUTHENTICATED"
+  | "INVALID_CREDENTIALS"
+  | "MFA_INVALID_CODE"
+  | "FORBIDDEN"
+  | "INVITATION_INVALID"
+  | "TOO_MANY_ATTEMPTS"
   // Códigos só do frontend (não vêm do backend):
   | "NETWORK_ERROR"
   | "BACKEND_NOT_CONNECTED";

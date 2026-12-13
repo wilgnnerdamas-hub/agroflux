@@ -36,6 +36,8 @@ export class ListingService {
     private readonly pricing: PricingService,
     private readonly timeoutMs = CONFIRM_TIMEOUT_MS,
     private readonly log: (msg: string, err?: unknown) => void = () => {},
+    // v1.4 (G8): no produto não há financiadores simulados propondo sozinhos.
+    private readonly automaticOffers = true,
   ) {}
 
   // §5.16
@@ -93,7 +95,7 @@ export class ListingService {
     );
     r.updatedAt = acceptedAt;
     store.put(r);
-    await generateAutomaticOffers(store, this.pricing, r);
+    if (this.automaticOffers) await generateAutomaticOffers(store, this.pricing, r);
     store.put(r);
     if (key) store.putIdempotency(key, id);
     this.track(id, this.run(id));

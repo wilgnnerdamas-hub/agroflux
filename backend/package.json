@@ -14,7 +14,8 @@
     "setup:assignment": "tsx scripts/setup-assignment.ts",
     "risk:train": "tsx scripts/train-risk-model.ts",
     "test:pg": "vitest run --config vitest.pg.config.ts",
-    "db:import-json": "tsx scripts/db-import-json.ts"
+    "db:import-json": "tsx scripts/db-import-json.ts",
+    "admin:invite": "tsx scripts/admin-invite.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.3.1",

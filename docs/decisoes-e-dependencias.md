@@ -151,6 +151,10 @@ Plano em `docs/pendencias-producao.md`. Decisões da gestão em 08/12:
 - **G7 · Sem domínio próprio por enquanto.** Front (vercel.app) e API (railway.app) ficam em sites diferentes: a sessão vai
   num token no cabeçalho `Authorization`, não em cookie. Com domínio próprio, migrar para cookie `HttpOnly` no mesmo site.
 
+- **G8 · Contrato v1.4 (12/12).** Contas, sessão, 2FA, empresas e permissões fora da demo (§16). No produto: cessão
+  tokenizada desligada até a carteira sem custódia (pendência 7); sem financiadores simulados (regras próprias dos fundos
+  na pendência 30); convites por link enviado manualmente até haver provedor de e-mail.
+
 ### B26 — Ambientes e endurecimento da API (08/12, pendências 5, 15 e 16)
 - `APP_ENV` (`demo` por padrão, `staging`, `production`). Fora da demo, o backend **recusa subir** com `DEMO_RESET_ENABLED=true`,
   origem sem https em `FRONTEND_ORIGIN` ou limite de requisições inválido.
@@ -185,3 +189,23 @@ Plano em `docs/pendencias-producao.md`. Decisões da gestão em 08/12:
 - **Importação:** `npm run db:import-json` copia um `db.json` e os uploads para o Postgres (recusa destino com dados sem `--force`).
 - **Falta para fechar o item 10:** criar o Postgres no Railway (ambiente staging), ligar o backup diário e **testar uma
   restauração**.
+
+### B28 — Contas, sessão, 2FA e permissões (12/12, contrato v1.4 §16, pendências 1–4)
+- **Só fora da demo** (`APP_ENV` ≠ `demo`), sobre o Postgres; a demo segue sem login.
+- `src/auth/crypto.ts`: senha com `scrypt` (N = 2^15, formato versionado), TOTP RFC 6238 próprio, segredo do 2FA
+  cifrado com AES-256-GCM (`AUTH_ENCRYPTION_KEY`). Só módulos nativos do Node.
+- `src/auth/service.ts`: empresas, convites (hash do token, uso único, 7 dias, travados com `FOR UPDATE` ao aceitar),
+  login com custo igual para e-mail inexistente, desafio do 2FA (5 min), código TOTP de uso único (`mfa_last_step`),
+  sessão de 12 h guardada como hash, logout, troca de senha (derruba as outras sessões), bloqueio de 5 falhas em 15 min.
+- `src/auth/policy.ts`: **tabela única de permissões** (§16.3). Rota fora da tabela é negada; o servidor nem sobe se uma
+  rota não tiver regra (`onRoute`). Recebível de outra empresa responde 404. O guarda roda no `onRequest` (antes de ler o corpo).
+- A empresa vem sempre da sessão: lista da distribuidora, dona do recebível criado, financiador da proposta (`funderId`
+  diferente é recusado), vitrine e carteira. Financiador vê só a própria proposta.
+- Produto sem financiadores simulados e sem a cessão tokenizada (G8). IOF da proposta pelo tipo do financiador real
+  (`bank` usa a regra do banco).
+- **Trilha de auditoria** (`audit_log`, começo da pendência 14): sessões, falhas, 2FA, convites, empresas, recebível criado,
+  proposta, aceite de proposta e mudança de configurações (antes e depois).
+- Primeiro admin: `npm run admin:invite -- email` no servidor imprime o link do convite.
+- Testes: `tests/product.test.ts` (11 casos de ponta a ponta com PGlite).
+- **Falta:** telas de login, convite e 2FA no frontend (o produto ainda não tem interface); recuperação de senha por
+  e-mail; desativar usuário pela interface.
