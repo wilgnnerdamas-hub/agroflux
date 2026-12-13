@@ -47,7 +47,7 @@ export function UserMenu() {
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-[#9dc0ac]" aria-hidden>
           {me.user.name.trim().slice(0, 1).toUpperCase()}
         </span>
-        <span className="hidden max-w-[180px] truncate font-medium text-ink md:inline">{me.organization.name}</span>
+        <span className="hidden max-w-[140px] truncate font-medium text-ink md:inline">{me.organization.name}</span>
         <ChevronDown className="h-3.5 w-3.5 text-muted" aria-hidden />
       </button>
       {open && (

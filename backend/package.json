@@ -16,7 +16,8 @@
     "test:pg": "vitest run --config vitest.pg.config.ts",
     "db:import-json": "tsx scripts/db-import-json.ts",
     "admin:invite": "tsx scripts/admin-invite.ts",
-    "dev:product": "tsx scripts/dev-product.ts"
+    "dev:product": "tsx scripts/dev-product.ts",
+    "dev:totp": "tsx scripts/dev-totp.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.3.1",
