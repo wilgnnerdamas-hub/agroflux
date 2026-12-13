@@ -188,6 +188,15 @@ describe("contas e sessão (§16.1–16.2)", () => {
     expect((await p.call("GET", "/auth/me", s2.token)).status).toBe(401);
   });
 
+  it("BOOTSTRAP_ADMIN_EMAIL: convida o primeiro admin da AgroFlux só enquanto a plataforma não tem usuário", async () => {
+    const p = await makeProduct();
+    const first = await p.auth.bootstrapPlatformAdmin("dona@agroflux.test");
+    expect(first?.invitationUrl).toContain("/convite/");
+    await p.call("POST", `/auth/invitations/${first!.invitationUrl.split("/convite/")[1]}/accept`, undefined, { name: "Dona", password: "senha-forte-1234" });
+    expect(await p.auth.bootstrapPlatformAdmin("dona@agroflux.test")).toBeNull();
+    expect(p.auth.organizations("platform")).toHaveLength(1);
+  });
+
   it("convite vencido não vale", async () => {
     const p = await makeProduct();
     const inv = await p.auth.createInvitation(p.dstA.id, { email: "c@dista.test" }, null);

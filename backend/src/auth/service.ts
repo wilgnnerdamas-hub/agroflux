@@ -405,6 +405,17 @@ export class AuthService {
     await this.audit("password.changed", ctx, row.id, {}, meta);
   }
 
+  /**
+   * Primeiro acesso sem linha de comando (BOOTSTRAP_ADMIN_EMAIL): enquanto a AgroFlux não tem nenhum usuário, cria a
+   * empresa da plataforma (se faltar) e um convite de administrador. Depois do primeiro aceite, não faz mais nada.
+   */
+  async bootstrapPlatformAdmin(email: string): Promise<{ invitationUrl: string; expiresAt: string } | null> {
+    const platform = this.organizations("platform")[0] ?? (await this.createOrganization({ kind: "platform", name: "AgroFlux" }, null));
+    const { rows } = await this.db.query<{ c: number | string }>(`SELECT count(*) AS c FROM ${this.s}.users WHERE organization_id = $1`, [platform.id]);
+    if (Number(rows[0].c) > 0) return null;
+    return this.createInvitation(platform.id, { email, role: "admin" }, null, { ip: "bootstrap" });
+  }
+
   async listUsers(orgId: string): Promise<User[]> {
     const { rows } = await this.db.query<UserRow>(`SELECT * FROM ${this.s}.users WHERE organization_id = $1 ORDER BY created_at`, [orgId]);
     return rows.map(toUser);
