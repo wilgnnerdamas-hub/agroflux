@@ -8,7 +8,7 @@ import { formatDate } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
 import type { Organization, OrgFunderType, OrgKind } from "@/lib/types";
-import { Alert, Badge, Button, Card, EmptyState, ErrorState, LoadingBlock, PageHeader } from "@/components/ui";
+import { Alert, Badge, Button, Card, cx, EmptyState, ErrorState, LoadingBlock, PageHeader } from "@/components/ui";
 import { AuthField, authInput } from "@/components/auth/AuthKit";
 import { InviteForm } from "@/components/auth/InviteForm";
 
@@ -105,6 +105,7 @@ export default function CompaniesPage() {
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
   const [creating, setCreating] = useState(false);
   const [inviting, setInviting] = useState<string | null>(null);
+  const [filter, setFilter] = useState<OrgKind | "all">("all");
 
   const load = useCallback(() => {
     setError(null);
@@ -116,6 +117,13 @@ export default function CompaniesPage() {
   useEffect(load, [load]);
 
   const canManage = me?.organization.kind === "platform" && me.user.role === "admin";
+  const visible = (orgs ?? []).filter((o) => filter === "all" || o.kind === filter);
+  const filters: { k: OrgKind | "all"; label: string }[] = [
+    { k: "all", label: a.filterAllCompanies },
+    { k: "distributor", label: a.kindPlural.distributor },
+    { k: "funder", label: a.kindPlural.funder },
+    { k: "platform", label: a.kindPlural.platform },
+  ];
 
   return (
     <div className="space-y-6">
@@ -136,10 +144,35 @@ export default function CompaniesPage() {
           onCancel={() => setCreating(false)}
           onCreated={(o) => {
             setCreating(false);
+            setFilter("all");
             setOrgs((prev) => [...(prev ?? []), o]);
             setInviting(o.id);
           }}
         />
+      )}
+      {orgs && orgs.length > 0 && (
+        <div role="group" aria-label={a.filterCompanies} className="flex flex-wrap gap-2">
+          {filters.map((f) => {
+            const on = filter === f.k;
+            const n = f.k === "all" ? orgs.length : orgs.filter((o) => o.kind === f.k).length;
+            return (
+              <button
+                key={f.k}
+                type="button"
+                onClick={() => setFilter(f.k)}
+                aria-pressed={on}
+                className={cx(
+                  "inline-flex min-h-9 items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors duration-[250ms]",
+                  on ? "border-ink bg-ink text-white" : "border-border bg-surface text-muted hover:border-ink hover:text-ink",
+                )}
+                data-testid={`org-filter-${f.k}`}
+              >
+                {f.label}
+                <span className={cx("font-mono text-[11px]", on ? "text-white/70" : "text-faint")}>{n}</span>
+              </button>
+            );
+          })}
+        </div>
       )}
       {error ? (
         <ErrorState message={errorMessage(error)} onRetry={load} />
@@ -149,10 +182,12 @@ export default function CompaniesPage() {
         </Card>
       ) : orgs.length === 0 ? (
         <EmptyState icon={<Building2 className="h-6 w-6" aria-hidden />} title={a.noCompanies} />
+      ) : visible.length === 0 ? (
+        <EmptyState icon={<Building2 className="h-6 w-6" aria-hidden />} title={a.noCompaniesFilter} />
       ) : (
-        <Card className="p-0 sm:p-0">
+        <section className="overflow-hidden rounded-[14px] border border-border bg-surface">
           <ul className="divide-y divide-divider">
-            {orgs.map((o) => (
+            {visible.map((o) => (
               <li key={o.id} className="px-5 py-4 sm:px-6">
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-ink text-xs font-semibold tracking-[0.04em] text-[#9dc0ac]" aria-hidden>
@@ -189,7 +224,7 @@ export default function CompaniesPage() {
               </li>
             ))}
           </ul>
-        </Card>
+        </section>
       )}
     </div>
   );
